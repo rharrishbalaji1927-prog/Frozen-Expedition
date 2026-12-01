@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Frozen Expedition — A 2D Arctic survival browser game built with HTML5 Canvas, CSS3, and vanilla JavaScript.">
+  <title>FROZEN EXPEDITION | 2D Arctic Survival</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Core Configuration & Engine -->
+  <script defer src="js/config/constants.js"></script>
+  <script defer src="js/core/EventBus.js"></script>
+  <script defer src="js/core/GameState.js"></script>
+  <script defer src="js/core/CanvasManager.js"></script>
+  <script defer src="js/core/GameLoop.js"></script>
+
+  <!-- Rendering -->
+  <script defer src="js/rendering/ArcticRenderer.js"></script>
+
+  <!-- Subsystem Architecture (Prepared for Phases 02–20) -->
+  <script defer src="js/systems/PlayerSystem.js"></script>
+  <script defer src="js/systems/CollisionSystem.js"></script>
+  <script defer src="js/systems/InventorySystem.js"></script>
+  <script defer src="js/systems/SurvivalSystem.js"></script>
+  <script defer src="js/systems/LevelSystem.js"></script>
+  <script defer src="js/systems/SystemRegistry.js"></script>
+
+  <!-- UI & Application Bootstrap -->
+  <script defer src="js/ui/StartScreenUI.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <main class="game-viewport" id="game-viewport">
+    <canvas
+      id="game-canvas"
+      class="game-canvas"
+      aria-label="Frozen Expedition animated Arctic wilderness scene"
+    ></canvas>
+
+    <!-- Start Screen Overlay (Phase 01) -->
+    <section
+      id="start-screen"
+      class="start-screen"
+      aria-labelledby="game-title"
+    >
+      <div class="start-panel">
+        <div class="expedition-crest" aria-hidden="true">
+          <svg viewBox="0 0 64 40" width="64" height="40" fill="none">
+            <path d="M4 34L20 10L30 24L42 6L60 34H4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M15 18L20 21L25 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M36 15L42 19L48 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="32" cy="4" r="2" fill="currentColor" />
+          </svg>
+        </div>
+
+        <p class="game-eyebrow">2D Arctic Survival</p>
+        <h1 id="game-title" class="game-title">FROZEN EXPEDITION</h1>
+        <p class="game-tagline">
+          Endure the polar expanse, gather warmth, and chart a path across the frozen frontier.
+        </p>
+
+        <div class="start-actions">
+          <button type="button" id="play-button" class="play-button">
+            <span class="play-button__icon" aria-hidden="true">&#9654;</span>
+            <span class="play-button__label">Play</span>
+          </button>
+        </div>
+
+        <p class="phase-badge">Phase 01 &bull; World Foundation</p>
+      </div>
+    </section>
+
+    <!-- Minimal Active-State Controls -->
+    <div id="active-controls" class="active-controls" hidden>
+      <button
+        type="button"
+        id="return-title-button"
+        class="hud-pill-button"
+        aria-label="Return to title screen"
+      >
+        Title Screen
+      </button>
+    </div>
+
+    <!-- Future HUD Mount Point (Phases 02–20) -->
+    <div id="hud-root" class="hud-root" aria-hidden="true"></div>
+
+    <!-- Polite Screen Reader Announcements -->
+    <div id="sr-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  </main>
+</body>
+</html>
