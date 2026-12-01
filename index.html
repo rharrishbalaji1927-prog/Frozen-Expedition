@@ -12,21 +12,25 @@
   <script defer src="js/core/EventBus.js"></script>
   <script defer src="js/core/GameState.js"></script>
   <script defer src="js/core/CanvasManager.js"></script>
+  <script defer src="js/core/InputManager.js"></script>
+  <script defer src="js/core/Camera.js"></script>
   <script defer src="js/core/GameLoop.js"></script>
 
   <!-- Rendering -->
   <script defer src="js/rendering/ArcticRenderer.js"></script>
+  <script defer src="js/rendering/PlayerRenderer.js"></script>
 
-  <!-- Subsystem Architecture (Prepared for Phases 02–20) -->
-  <script defer src="js/systems/PlayerSystem.js"></script>
+  <!-- Subsystems (Phase 02 Active + Phases 03–20 Stubs) -->
+  <script defer src="js/systems/LevelSystem.js"></script>
   <script defer src="js/systems/CollisionSystem.js"></script>
+  <script defer src="js/systems/PlayerSystem.js"></script>
   <script defer src="js/systems/InventorySystem.js"></script>
   <script defer src="js/systems/SurvivalSystem.js"></script>
-  <script defer src="js/systems/LevelSystem.js"></script>
   <script defer src="js/systems/SystemRegistry.js"></script>
 
   <!-- UI & Application Bootstrap -->
   <script defer src="js/ui/StartScreenUI.js"></script>
+  <script defer src="js/ui/GameHUD.js"></script>
   <script defer src="js/main.js"></script>
 </head>
 <body>
@@ -34,7 +38,7 @@
     <canvas
       id="game-canvas"
       class="game-canvas"
-      aria-label="Frozen Expedition animated Arctic wilderness scene"
+      aria-label="Frozen Expedition 2D Arctic platformer canvas"
     ></canvas>
 
     <!-- Start Screen Overlay (Phase 01) -->
@@ -66,24 +70,137 @@
           </button>
         </div>
 
-        <p class="phase-badge">Phase 01 &bull; World Foundation</p>
+        <p class="phase-badge">Phase 02 &bull; Frostbite Outpost</p>
       </div>
     </section>
 
-    <!-- Minimal Active-State Controls -->
-    <div id="active-controls" class="active-controls" hidden>
-      <button
-        type="button"
-        id="return-title-button"
-        class="hud-pill-button"
-        aria-label="Return to title screen"
-      >
-        Title Screen
-      </button>
+    <!-- In-Game HUD Layer (Phase 02) -->
+    <div id="hud-root" class="hud-root" hidden>
+      <div class="hud-top-bar">
+        <!-- Crystal Counter -->
+        <div class="hud-card hud-crystals" aria-label="Ice crystals collected">
+          <svg class="crystal-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <polygon points="12,2 20,9 12,22 4,9" fill="#5ce1ff" stroke="#d8f8ff" stroke-width="1.4" />
+            <polyline points="12,2 15,9 12,22 9,9 12,2" fill="rgba(255,255,255,0.28)" />
+          </svg>
+          <span class="hud-label">Crystals</span>
+          <span id="crystal-count" class="hud-value">0 / 12</span>
+        </div>
+
+        <!-- Level Progress Indicator -->
+        <div class="hud-card hud-progress" aria-label="Level progress">
+          <div class="hud-progress__header">
+            <span id="level-name-label" class="hud-level-name">Level 1 &bull; Frostbite Outpost</span>
+            <span id="level-progress-percent" class="hud-progress-pct">0%</span>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            aria-labelledby="level-name-label"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="level-progress-bar"
+          >
+            <div class="progress-fill" id="level-progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Pause Trigger -->
+        <div class="hud-actions">
+          <button
+            type="button"
+            id="pause-button"
+            class="hud-pill-button"
+            aria-label="Pause game"
+          >
+            Pause
+          </button>
+        </div>
+      </div>
+
+      <!-- Control Instructions Pill -->
+      <div class="controls-bar" aria-label="Player controls">
+        <span class="control-item"><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> Move</span>
+        <span class="control-sep" aria-hidden="true">&bull;</span>
+        <span class="control-item"><kbd>Space</kbd> Jump</span>
+        <span class="control-sep" aria-hidden="true">&bull;</span>
+        <span class="control-item"><kbd>Esc</kbd> Pause</span>
+      </div>
     </div>
 
-    <!-- Future HUD Mount Point (Phases 02–20) -->
-    <div id="hud-root" class="hud-root" aria-hidden="true"></div>
+    <!-- Pause Menu Overlay -->
+    <section
+      id="pause-menu"
+      class="modal-overlay is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pause-title"
+      inert
+    >
+      <div class="modal-panel">
+        <p class="modal-eyebrow">Expedition Halted</p>
+        <h2 id="pause-title" class="modal-title">Paused</h2>
+        <p class="modal-subtitle">Level 1 &mdash; Frostbite Outpost</p>
+
+        <div class="modal-actions">
+          <button type="button" id="resume-button" class="play-button modal-btn">
+            Resume
+          </button>
+          <button type="button" id="restart-button" class="secondary-button modal-btn">
+            Restart Level
+          </button>
+          <button type="button" id="pause-title-button" class="secondary-button modal-btn">
+            Title Screen
+          </button>
+        </div>
+
+        <div class="modal-controls-guide">
+          <p class="guide-heading">Controls</p>
+          <p class="guide-line"><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> &mdash; Run Left / Right</p>
+          <p class="guide-line"><kbd>Space</kbd> &mdash; Jump (Hold for higher jump)</p>
+          <p class="guide-line"><kbd>Esc</kbd> &mdash; Pause / Resume</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Complete Overlay -->
+    <section
+      id="level-complete-menu"
+      class="modal-overlay is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="complete-title"
+      inert
+    >
+      <div class="modal-panel">
+        <p class="modal-eyebrow">Outpost Beacon Reached</p>
+        <h2 id="complete-title" class="modal-title">Section Complete!</h2>
+        <p id="complete-summary" class="modal-subtitle">
+          You navigated Frostbite Outpost and reached the expedition beacon.
+        </p>
+
+        <div class="complete-stats">
+          <div class="stat-box">
+            <span class="stat-label">Crystals</span>
+            <span id="complete-crystals" class="stat-value">0 / 12</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span id="complete-time" class="stat-value">0.0s</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="complete-restart-button" class="play-button modal-btn">
+            Play Again
+          </button>
+          <button type="button" id="complete-title-button" class="secondary-button modal-btn">
+            Title Screen
+          </button>
+        </div>
+      </div>
+    </section>
 
     <!-- Polite Screen Reader Announcements -->
     <div id="sr-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>

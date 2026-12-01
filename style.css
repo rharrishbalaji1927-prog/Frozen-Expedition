@@ -1,6 +1,6 @@
 /* ==========================================================================
-   FROZEN EXPEDITION — Phase 01 Stylesheet
-   Arctic palette, responsive viewport layout, and accessible UI overlays
+   FROZEN EXPEDITION — Phase 02 Stylesheet
+   Arctic palette, responsive viewport layout, HUD, Pause Menu & accessible UI
    ========================================================================== */
 
 :root {
@@ -11,7 +11,8 @@
   --frost-cyan: #b8ecff;
   --snow-white: #f4faff;
   --ice-border: rgba(190, 232, 255, 0.28);
-  --panel-bg: rgba(7, 22, 38, 0.68);
+  --panel-bg: rgba(7, 22, 38, 0.74);
+  --hud-bg: rgba(7, 22, 39, 0.68);
   --focus-ring: #ffd166;
   --font-display: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -69,7 +70,7 @@ body {
   opacity: 1;
   visibility: visible;
   transition: opacity 420ms ease, visibility 420ms ease;
-  z-index: 10;
+  z-index: 12;
 }
 
 .start-screen.is-hidden {
@@ -85,9 +86,9 @@ body {
   border: 1px solid var(--ice-border);
   background: linear-gradient(
     165deg,
-    rgba(14, 38, 64, 0.78) 0%,
+    rgba(14, 38, 64, 0.8) 0%,
     var(--panel-bg) 55%,
-    rgba(6, 18, 32, 0.84) 100%
+    rgba(6, 18, 32, 0.86) 100%
   );
   box-shadow:
     0 24px 64px rgba(2, 8, 18, 0.65),
@@ -112,7 +113,8 @@ body {
   filter: drop-shadow(0 0 12px rgba(127, 212, 255, 0.35));
 }
 
-.game-eyebrow {
+.game-eyebrow,
+.modal-eyebrow {
   margin: 0 0 0.5rem;
   font-size: clamp(0.75rem, 0.65rem + 0.35vw, 0.9rem);
   font-weight: 700;
@@ -151,21 +153,21 @@ body {
   justify-content: center;
 }
 
-/* Primary Play Button */
+/* Primary & Secondary Buttons */
 .play-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
-  min-block-size: 54px;
+  min-block-size: 52px;
   min-inline-size: 204px;
-  padding: 0.9rem 2.4rem;
+  padding: 0.85rem 2.2rem;
   border: 1px solid rgba(212, 243, 255, 0.65);
   border-radius: 999px;
   background: linear-gradient(180deg, #4cb8f0 0%, #227eb8 55%, #185e91 100%);
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: clamp(1.05rem, 0.98rem + 0.3vw, 1.2rem);
+  font-size: clamp(1rem, 0.94rem + 0.25vw, 1.15rem);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -198,6 +200,32 @@ body {
   line-height: 1;
 }
 
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 46px;
+  min-inline-size: 204px;
+  padding: 0.75rem 1.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--ice-border);
+  background: rgba(14, 39, 66, 0.72);
+  color: var(--snow-white);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.secondary-button:hover {
+  background: rgba(24, 62, 100, 0.88);
+  border-color: rgba(184, 236, 255, 0.55);
+  transform: translateY(-1px);
+}
+
 .phase-badge {
   margin: 1.5rem 0 0;
   font-size: 0.78rem;
@@ -207,49 +235,307 @@ body {
   color: rgba(184, 236, 255, 0.72);
 }
 
-/* Active Controls */
-.active-controls {
+/* ==========================================================================
+   In-Game HUD (Phase 02)
+   ========================================================================== */
+
+.hud-root {
   position: absolute;
-  top: clamp(0.75rem, 2vw, 1.25rem);
-  right: clamp(0.75rem, 2vw, 1.25rem);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(0.75rem, 1.8vw, 1.25rem);
+  pointer-events: none;
   z-index: 8;
 }
 
-.active-controls[hidden] {
+.hud-root[hidden] {
   display: none;
 }
 
+.hud-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.hud-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--ice-border);
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(2, 10, 20, 0.38);
+}
+
+.hud-crystals {
+  min-inline-size: 152px;
+}
+
+.crystal-icon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(92, 225, 255, 0.55));
+}
+
+.hud-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(184, 236, 255, 0.82);
+}
+
+.hud-value {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Level Progress Card */
+.hud-progress {
+  flex: 1 1 240px;
+  max-inline-size: 420px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.hud-progress__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hud-level-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--frost-cyan);
+}
+
+.hud-progress-pct {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ec6ff 0%, #98f3ff 100%);
+  box-shadow: 0 0 10px rgba(92, 225, 255, 0.6);
+  transition: width 100ms linear;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
 .hud-pill-button {
-  min-block-size: 40px;
-  min-inline-size: 44px;
-  padding: 0.55rem 1.1rem;
+  min-block-size: 42px;
+  min-inline-size: 86px;
+  padding: 0.55rem 1.15rem;
   border-radius: 999px;
   border: 1px solid var(--ice-border);
-  background: rgba(8, 25, 44, 0.64);
+  background: var(--hud-bg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: var(--snow-white);
   font-family: var(--font-body);
   font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .hud-pill-button:hover {
-  background: rgba(20, 54, 88, 0.82);
-  border-color: rgba(184, 236, 255, 0.55);
+  background: rgba(20, 54, 88, 0.88);
+  border-color: rgba(184, 236, 255, 0.6);
   transform: translateY(-1px);
 }
 
-/* Future HUD Layer */
-.hud-root {
+/* Bottom Control Instructions Bar */
+.controls-bar {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem 0.65rem;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 232, 255, 0.22);
+  background: rgba(6, 18, 32, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 0.8rem;
+  color: rgba(230, 245, 255, 0.88);
+}
+
+.control-sep {
+  opacity: 0.45;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(190, 232, 255, 0.35);
+  background: rgba(22, 55, 84, 0.82);
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* ==========================================================================
+   Pause & Level Complete Modal Overlays
+   ========================================================================== */
+
+.modal-overlay {
   position: absolute;
   inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: rgba(4, 13, 24, 0.66);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 220ms ease, visibility 220ms ease;
+  z-index: 14;
+}
+
+.modal-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  z-index: 6;
+}
+
+.modal-panel {
+  width: min(100%, 28rem);
+  padding: clamp(1.5rem, 3.5vw, 2.4rem);
+  border-radius: 1.25rem;
+  border: 1px solid var(--ice-border);
+  background: linear-gradient(
+    165deg,
+    rgba(14, 38, 64, 0.9) 0%,
+    rgba(7, 22, 38, 0.94) 100%
+  );
+  box-shadow:
+    0 24px 64px rgba(2, 8, 18, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  text-align: center;
+}
+
+.modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 1.25rem + 1.5vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.modal-subtitle {
+  margin: 0.55rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(215, 238, 255, 0.84);
+}
+
+.modal-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.modal-btn {
+  width: min(100%, 240px);
+}
+
+.modal-controls-guide {
+  margin-top: 1.5rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(190, 232, 255, 0.18);
+  text-align: center;
+}
+
+.guide-heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--glacier-blue);
+}
+
+.guide-line {
+  margin: 0.32rem 0;
+  font-size: 0.84rem;
+  color: rgba(230, 244, 255, 0.84);
+}
+
+.complete-stats {
+  margin-top: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.stat-box {
+  padding: 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(190, 232, 255, 0.22);
+  background: rgba(12, 34, 58, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.stat-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--glacier-blue);
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
 }
 
 /* Accessible Focus Indicators */
@@ -271,7 +557,6 @@ body {
   white-space: nowrap !important;
 }
 
-/* Coarse Pointer Touch Target Adjustment */
 @media (pointer: coarse) {
   .hud-pill-button {
     min-block-size: 44px;
@@ -279,12 +564,14 @@ body {
   }
 }
 
-/* Reduced Motion Preference */
 @media (prefers-reduced-motion: reduce) {
   .start-screen,
   .start-panel,
   .play-button,
-  .hud-pill-button {
+  .secondary-button,
+  .hud-pill-button,
+  .modal-overlay,
+  .progress-fill {
     transition: none;
   }
 }

@@ -1,0 +1,68 @@
+/**
+ * Smooth horizontal side-scrolling Camera with virtual-height viewport scaling
+ * and strict level boundary clamping.
+ */
+(function (global) {
+  'use strict';
+
+  const FrozenExpedition = (global.FrozenExpedition = global.FrozenExpedition || {});
+
+  class Camera {
+    constructor() {
+      const { GAME_CONFIG } = FrozenExpedition.Config;
+      this.x = 0;
+      this.y = 0;
+      this.scale = 1;
+      this.viewWidth = 1280;
+      this.viewHeight = GAME_CONFIG.VIRTUAL_HEIGHT;
+    }
+
+    /**
+     * Recompute world-to-screen uniform scale for the current canvas viewport.
+     * @param {{ width: number, height: number }} viewport
+     */
+    updateViewport(viewport) {
+      const { GAME_CONFIG } = FrozenExpedition.Config;
+      const vh = GAME_CONFIG.VIRTUAL_HEIGHT;
+      const safeHeight = Math.max(1, viewport.height);
+      const safeWidth = Math.max(1, viewport.width);
+
+      this.scale = safeHeight / vh;
+      this.viewHeight = vh;
+      this.viewWidth = safeWidth / this.scale;
+    }
+
+    /**
+     * Smoothly follow a world-space entity while respecting level bounds.
+     * @param {{ x: number, width: number }} target
+     * @param {number} dt
+     * @param {number} levelWidth
+     * @param {boolean} [immediate=false]
+     */
+    follow(target, dt, levelWidth, immediate) {
+      const { CAMERA_CONFIG } = FrozenExpedition.Config;
+      const maxScrollX = Math.max(0, levelWidth - this.viewWidth);
+      const desiredX =
+        target.x +
+        target.width * 0.5 -
+        this.viewWidth * CAMERA_CONFIG.LOOKAHEAD_RATIO;
+      const clampedTargetX = Math.max(0, Math.min(maxScrollX, desiredX));
+
+      if (immediate) {
+        this.x = clampedTargetX;
+        return;
+      }
+
+      const factor = 1 - Math.exp(-CAMERA_CONFIG.FOLLOW_SMOOTHNESS * dt);
+      this.x += (clampedTargetX - this.x) * factor;
+      this.x = Math.max(0, Math.min(maxScrollX, this.x));
+    }
+
+    reset() {
+      this.x = 0;
+      this.y = 0;
+    }
+  }
+
+  FrozenExpedition.Camera = Camera;
+})(window);

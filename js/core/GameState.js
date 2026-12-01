@@ -18,6 +18,9 @@
       this.elapsedSeconds = 0;
       this.activeSeconds = 0;
       this.currentLevelId = 1;
+      this.crystalsCollected = 0;
+      this.totalCrystals = 12;
+      this.levelProgress = 0;
     }
 
     /**
@@ -52,8 +55,22 @@
       }
     }
 
+    resetRunState() {
+      this.activeSeconds = 0;
+      this.crystalsCollected = 0;
+      this.levelProgress = 0;
+    }
+
     isPlaying() {
       return this.status === FrozenExpedition.Config.GAME_STATES.PLAYING;
+    }
+
+    isPaused() {
+      return this.status === FrozenExpedition.Config.GAME_STATES.PAUSED;
+    }
+
+    isLevelComplete() {
+      return this.status === FrozenExpedition.Config.GAME_STATES.LEVEL_COMPLETE;
     }
 
     isStartScreen() {

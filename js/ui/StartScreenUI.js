@@ -1,5 +1,5 @@
 /**
- * Manages the Phase 01 Start Screen overlay, Play trigger, and return-to-title navigation.
+ * Manages the Start Screen overlay and Play button transition into active gameplay.
  */
 (function (global) {
   'use strict';
@@ -19,13 +19,9 @@
 
       this.startScreenEl = document.getElementById('start-screen');
       this.playButtonEl = document.getElementById('play-button');
-      this.activeControlsEl = document.getElementById('active-controls');
-      this.returnTitleButtonEl = document.getElementById('return-title-button');
       this.srStatusEl = document.getElementById('sr-status');
 
       this._onPlayClick = this._handlePlayClick.bind(this);
-      this._onReturnClick = this._handleReturnClick.bind(this);
-      this._onKeyDown = this._handleKeyDown.bind(this);
     }
 
     init() {
@@ -34,10 +30,6 @@
       if (this.playButtonEl) {
         this.playButtonEl.addEventListener('click', this._onPlayClick);
       }
-      if (this.returnTitleButtonEl) {
-        this.returnTitleButtonEl.addEventListener('click', this._onReturnClick);
-      }
-      document.addEventListener('keydown', this._onKeyDown);
 
       this.eventBus.on(EVENTS.STATE_CHANGED, ({ current }) => {
         this._syncView(current);
@@ -48,29 +40,16 @@
 
     _handlePlayClick() {
       const { GAME_STATES, EVENTS } = FrozenExpedition.Config;
-      this.gameState.setStatus(GAME_STATES.PLAYING);
       this.eventBus.emit(EVENTS.GAME_STARTED, {
         phase: FrozenExpedition.Config.GAME_CONFIG.CURRENT_PHASE
       });
-      this._announce('Frozen Expedition started.');
-      if (this.returnTitleButtonEl) {
-        this.returnTitleButtonEl.focus();
-      }
+      this.gameState.setStatus(GAME_STATES.PLAYING);
+      this._announce('Frozen Expedition started. Use A and D or arrow keys to move, Space to jump.');
     }
 
-    _handleReturnClick() {
-      const { GAME_STATES, EVENTS } = FrozenExpedition.Config;
-      this.gameState.setStatus(GAME_STATES.START_SCREEN);
-      this.eventBus.emit(EVENTS.RETURN_TO_TITLE);
-      this._announce('Returned to title screen.');
+    focusPlayButton() {
       if (this.playButtonEl) {
         this.playButtonEl.focus();
-      }
-    }
-
-    _handleKeyDown(event) {
-      if (event.key === 'Escape' && this.gameState.isPlaying()) {
-        this._handleReturnClick();
       }
     }
 
@@ -83,10 +62,6 @@
         this.startScreenEl.classList.toggle('is-hidden', !onStartScreen);
         this.startScreenEl.inert = !onStartScreen;
         this.startScreenEl.setAttribute('aria-hidden', String(!onStartScreen));
-      }
-
-      if (this.activeControlsEl) {
-        this.activeControlsEl.hidden = onStartScreen;
       }
     }
 
@@ -104,10 +79,6 @@
       if (this.playButtonEl) {
         this.playButtonEl.removeEventListener('click', this._onPlayClick);
       }
-      if (this.returnTitleButtonEl) {
-        this.returnTitleButtonEl.removeEventListener('click', this._onReturnClick);
-      }
-      document.removeEventListener('keydown', this._onKeyDown);
     }
   }
 
