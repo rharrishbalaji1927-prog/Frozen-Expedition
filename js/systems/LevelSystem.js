@@ -19,6 +19,8 @@
       this.levelData = null;
       this.crystals = [];
       this.pickups = [];
+      this.healthPickups = [];
+      this.pickupAnimations = [];
       this.patrols = [];
       this.spikes = [];
       this.fallingIcicles = [];
@@ -80,7 +82,7 @@
         return false;
       }
 
-      const { EVENTS } = FrozenExpedition.Config;
+      const { EVENTS, SURVIVAL_CONFIG } = FrozenExpedition.Config;
       this.activeLevelIndex = index;
       this.levelData = this._buildLevelData(index);
       this.crystals = this.levelData.crystals.map((c, idx) => ({
@@ -99,6 +101,18 @@
         radius: 15,
         collected: false,
         phase: idx * 0.8 + 0.4
+      }));
+      this.healthPickups = (this.levelData.healthPickups || []).map((item, idx) => ({
+        id: idx + 1,
+        type: 'health',
+        x: item.x,
+        y: item.y,
+        radius: 15,
+        healAmount: item.healAmount || SURVIVAL_CONFIG.HEALTH_PICKUP_RESTORE || 25,
+        collected: false,
+        phase: idx * 0.75 + 0.3,
+        fullHintTimer: 0,
+        fullHintCooldown: 0
       }));
 
       // Initialize dynamic moving platforms, hazards, and switch/gate puzzles
@@ -175,6 +189,7 @@
       }));
 
       this.sparkleParticles.length = 0;
+      this.pickupAnimations.length = 0;
       this.endpointReached = false;
       this.animTime = 0;
 
@@ -351,6 +366,11 @@
           { type: 'wood', x: 3470, y: groundY - 26 }
         ],
 
+        healthPickups: [
+          { x: 1500, y: groundY - 26, healAmount: 25 },
+          { x: 3320, y: groundY - 26, healAmount: 25 }
+        ],
+
         worldTrees: [
           { x: 55, y: groundY, scale: 0.98, depth: 1, phase: 0.2 },
           { x: 260, y: groundY, scale: 0.85, depth: 0, phase: 1.1 },
@@ -472,6 +492,12 @@
           { type: 'food', x: 2658, y: 446 },
           { type: 'wood', x: 2838, y: 368 },
           { type: 'medkit', x: 3440, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1575, y: groundY - 26, healAmount: 25 },
+          { x: 2740, y: groundY - 26, healAmount: 25 },
+          { x: 3855, y: groundY - 26, healAmount: 25 }
         ],
 
         worldTrees: [
@@ -605,6 +631,12 @@
           { type: 'wood', x: 2430, y: groundY - 26 },
           { type: 'food', x: 3250, y: groundY - 26 },
           { type: 'medkit', x: 4120, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1295, y: groundY - 26, healAmount: 25 },
+          { x: 2945, y: groundY - 26, healAmount: 25 },
+          { x: 3960, y: groundY - 26, healAmount: 25 }
         ],
 
         worldTrees: [
@@ -744,6 +776,12 @@
           { type: 'wood', x: 4250, y: groundY - 26 }
         ],
 
+        healthPickups: [
+          { x: 1790, y: groundY - 26, healAmount: 30 },
+          { x: 2875, y: groundY - 26, healAmount: 30 },
+          { x: 3660, y: groundY - 26, healAmount: 30 }
+        ],
+
         worldTrees: [
           { x: 45, y: groundY, scale: 0.88, depth: 1, phase: 0.3 },
           { x: 4680, y: groundY, scale: 1.08, depth: 2, phase: 0.8 }
@@ -837,6 +875,11 @@
           { type: 'food', x: 2618, y: 444 },
           { type: 'wood', x: 2832, y: groundY - 26 },
           { type: 'medkit', x: 3210, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1060, y: groundY - 26, healAmount: 25 },
+          { x: 3055, y: groundY - 26, healAmount: 25 }
         ],
 
         // Decorative world-space pine trees placed on solid ground segments
@@ -971,6 +1014,9 @@
         }
       }
 
+      // 1c. Instant Health Pickups (prevent duplicate & full-health collection)
+      this._updateHealthPickups(dt, p, playerCenterX, playerCenterY);
+
       // 2. Progress toward endpoint
       const startX = this.levelData.spawn.x;
       const endX = this.levelData.endpoint.x + this.levelData.endpoint.width * 0.4;
@@ -1067,6 +1113,8 @@
       this._renderEndpoint(ctx);
       this._renderCrystals(ctx, viewLeft, viewRight);
       this._renderPickups(ctx, viewLeft, viewRight);
+      this._renderHealthPickups(ctx, viewLeft, viewRight);
+      this._renderPickupAnimations(ctx);
       this._renderSparkles(ctx);
     }
 
@@ -2256,6 +2304,134 @@
       ctx.fillRect(cx - 6, cy - 1.2, 12, 4.4);
     }
 
+    _updateHealthPickups(dt, player, playerCenterX, playerCenterY) {
+      const survivalSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('SurvivalSystem')
+          : null;
+      if (!survivalSystem || player.isDead || survivalSystem.isDead) return;
+
+      for (const item of this.healthPickups) {
+        if (item.fullHintTimer > 0) {
+          item.fullHintTimer = Math.max(0, item.fullHintTimer - dt);
+        }
+        if (item.fullHintCooldown > 0) {
+          item.fullHintCooldown = Math.max(0, item.fullHintCooldown - dt);
+        }
+        if (item.collected) continue;
+
+        const bobY = item.y + Math.sin(this.animTime * 3.0 + item.phase) * 4;
+        const dx = playerCenterX - item.x;
+        const dy = playerCenterY - bobY;
+        const pickupRadius = item.radius + 20;
+        if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
+
+        // Guard against wasting pickup when already at MAX_HEALTH
+        if (survivalSystem.health >= survivalSystem.maxHealth) {
+          if (item.fullHintCooldown <= 0) {
+            item.fullHintTimer = 0.5;
+            item.fullHintCooldown = 0.85;
+          }
+          continue;
+        }
+
+        if (survivalSystem.restoreHealth(item.healAmount, 'pickup')) {
+          item.collected = true;
+          this._spawnSparkles(item.x, bobY, 'rgba(110, 248, 186,');
+          this.pickupAnimations.push({
+            x: item.x,
+            y: bobY,
+            life: 0.48,
+            maxLife: 0.48
+          });
+        }
+      }
+    }
+
+    _renderHealthPickups(ctx, viewLeft, viewRight) {
+      for (const item of this.healthPickups) {
+        if (item.collected) continue;
+        if (!this._isVisible(item.x - 32, 64, viewLeft, viewRight, 80)) continue;
+
+        const bobY = item.y + Math.sin(this.animTime * 3.0 + item.phase) * 4;
+        const pulse = 1 + Math.sin(this.animTime * 4.2 + item.phase) * 0.08;
+        const cx = item.x;
+
+        // Soft emerald healing aura
+        const glow = ctx.createRadialGradient(cx, bobY, 2, cx, bobY, 26 * pulse);
+        glow.addColorStop(0, 'rgba(84, 242, 174, 0.52)');
+        glow.addColorStop(1, 'rgba(84, 242, 174, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, bobY, 26 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle pulse ring when touched at full health
+        if (item.fullHintTimer > 0) {
+          const hintAlpha = Math.min(0.8, item.fullHintTimer * 1.6);
+          ctx.strokeStyle = `rgba(220, 248, 255, ${hintAlpha.toFixed(2)})`;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(cx, bobY, 17 + (0.5 - item.fullHintTimer) * 18, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Translucent frost-rimmed emerald tonic orb/capsule
+        const r = 12 * pulse;
+        ctx.fillStyle = '#189e6c';
+        ctx.beginPath();
+        ctx.arc(cx, bobY, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#4de8a8';
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.15, bobY - r * 0.18, r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#d9fff0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, bobY, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crisp white healing cross emblem
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 2, bobY - 6, 4, 12);
+        ctx.fillRect(cx - 6, bobY - 2, 12, 4);
+
+        // Orbiting glint sparkle
+        const orbitAngle = this.animTime * 2.8 + item.phase;
+        ctx.fillStyle = 'rgba(230, 255, 244, 0.88)';
+        ctx.beginPath();
+        ctx.arc(
+          cx + Math.cos(orbitAngle) * (r + 4),
+          bobY + Math.sin(orbitAngle) * (r * 0.55),
+          1.8,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+
+    _renderPickupAnimations(ctx) {
+      for (const anim of this.pickupAnimations) {
+        const progress = 1 - anim.life / anim.maxLife;
+        const alpha = Math.max(0, 1 - progress);
+        const riseY = anim.y - progress * 34;
+
+        ctx.strokeStyle = `rgba(122, 252, 194, ${(alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(anim.x, riseY, 12 + progress * 22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(220, 255, 240, ${alpha.toFixed(3)})`;
+        ctx.fillRect(anim.x - 2, riseY - 6, 4, 12);
+        ctx.fillRect(anim.x - 6, riseY - 2, 12, 4);
+      }
+    }
+
     _spawnCrystalSparkles(x, y) {
       this._spawnSparkles(x, y, 'rgba(170, 245, 255,');
     }
@@ -2278,6 +2454,13 @@
     }
 
     _updateSparkles(dt) {
+      for (let i = this.pickupAnimations.length - 1; i >= 0; i -= 1) {
+        const anim = this.pickupAnimations[i];
+        anim.life -= dt;
+        if (anim.life <= 0) {
+          this.pickupAnimations.splice(i, 1);
+        }
+      }
       for (let i = this.sparkleParticles.length - 1; i >= 0; i -= 1) {
         const pt = this.sparkleParticles[i];
         pt.life -= dt;

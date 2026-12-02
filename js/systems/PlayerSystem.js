@@ -40,6 +40,7 @@
         coyoteTimer: 0,
         invulnTimer: 0,
         hitFlashTimer: 0,
+        healFlashTimer: 0,
         maxHealth: PLAYER_CONFIG.MAX_HEALTH || 100,
         health: PLAYER_CONFIG.MAX_HEALTH || 100,
         isDead: false,
@@ -80,6 +81,7 @@
       this.player.coyoteTimer = 0;
       this.player.invulnTimer = 0;
       this.player.hitFlashTimer = 0;
+      this.player.healFlashTimer = 0;
       this.player.windForceX = 0;
       this.player.inWindZone = false;
       this.player.state = 'idle';
@@ -142,6 +144,7 @@
 
       p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
+      p.healFlashTimer = Math.max(0, (p.healFlashTimer || 0) - dt);
       const preImpactVy = p.vy;
 
       // Detach cleanly if platform broke, otherwise carry player smoothly with moving platform
@@ -461,6 +464,24 @@
       const kbVy =
         knockbackVy !== undefined ? knockbackVy : PLAYER_CONFIG.DAMAGE_KNOCKBACK_VY || -260;
       return this.hitHazard(amount, cause, kbVx, kbVy);
+    }
+
+    /**
+     * Trigger green/mint heal glow and upward particles when health is restored.
+     * @param {number} [healedAmount=0]
+     */
+    triggerHealFeedback(_healedAmount = 0) {
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      const p = this.player;
+      if (!p || p.isDead) return;
+      p.healFlashTimer = PLAYER_CONFIG.HEAL_FLASH_SECONDS || 0.36;
+      this._spawnSnowBurst(
+        p.x + p.width * 0.5,
+        p.y + p.height * 0.45,
+        9,
+        1.05,
+        'rgba(110, 248, 186,'
+      );
     }
 
     render(ctx, _viewport) {

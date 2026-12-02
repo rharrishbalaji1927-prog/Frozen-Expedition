@@ -61,6 +61,7 @@
     MAX_HEALTH: 100,
     HAZARD_INVULN_SECONDS: 0.9,
     HIT_FLASH_SECONDS: 0.26,
+    HEAL_FLASH_SECONDS: 0.36,
     DAMAGE_KNOCKBACK_VX: 210,
     DAMAGE_KNOCKBACK_VY: -260
   });
@@ -82,6 +83,7 @@
     CHASM_FALL_DAMAGE: 15,
     FOOD_HUNGER_RESTORE: 35,
     MEDKIT_HEALTH_RESTORE: 40,
+    HEALTH_PICKUP_RESTORE: 25,
     WOOD_WARMTH_RESTORE: 30
   });
 
@@ -105,6 +107,7 @@
     PLAYER_MOVED: 'player:moved',
     PLAYER_STATE_CHANGED: 'player:stateChanged',
     PLAYER_DAMAGED: 'player:damaged',
+    PLAYER_HEALED: 'player:healed',
     PLAYER_DIED: 'player:died',
     COLLISION_DETECTED: 'collision:detected',
     CRYSTAL_COLLECTED: 'crystal:collected',

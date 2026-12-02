@@ -126,12 +126,32 @@
       }
     }
 
-    restoreHealth(amount) {
+    restoreHealth(amount, source = 'medkit') {
       if (this.isDead || amount <= 0 || this.health >= this.maxHealth) {
         return false;
       }
+      const prevHealth = this.health;
       this.health = Math.min(this.maxHealth, this.health + amount);
+      const healed = Math.max(0, this.health - prevHealth);
       this._syncAndEmit();
+
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      if (playerSystem && typeof playerSystem.triggerHealFeedback === 'function') {
+        playerSystem.triggerHealFeedback(healed);
+      }
+
+      if (this.context && this.context.eventBus) {
+        this.context.eventBus.emit(FrozenExpedition.Config.EVENTS.PLAYER_HEALED, {
+          amount,
+          healed,
+          health: this.health,
+          maxHealth: this.maxHealth,
+          source
+        });
+      }
       return true;
     }
 

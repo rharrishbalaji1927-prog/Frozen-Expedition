@@ -267,6 +267,19 @@ body {
   box-shadow: inset 0 0 110px rgba(255, 72, 92, 0.56);
 }
 
+.hud-root.is-healed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 95px rgba(72, 232, 168, 0.38);
+}
+
+.hud-root.is-healed .vital-fill--health {
+  filter: brightness(1.22);
+  box-shadow: 0 0 12px rgba(88, 244, 180, 0.85);
+}
+
 .hud-root[hidden] {
   display: none;
 }

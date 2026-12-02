@@ -261,6 +261,19 @@
         ctx.arc(centerX, bottomY - 29, 27, 0, Math.PI * 2);
         ctx.fill();
       }
+      if (player.healFlashTimer > 0) {
+        const healAlpha = Math.min(0.45, player.healFlashTimer * 1.35);
+        ctx.fillStyle = `rgba(88, 242, 174, ${(healAlpha * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY - 29, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(145, 255, 206, ${healAlpha.toFixed(2)})`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY - 29, 28 + (0.36 - Math.min(0.36, player.healFlashTimer)) * 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (player.invulnTimer > 0) {
         ctx.strokeStyle = 'rgba(255, 198, 178, 0.38)';
         ctx.lineWidth = 1.8;
