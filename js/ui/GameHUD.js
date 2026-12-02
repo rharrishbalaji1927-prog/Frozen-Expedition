@@ -1,6 +1,7 @@
 /**
- * GameHUD manages the Phase 02 in-game HUD (crystal counter, level progress bar,
- * control instructions), Pause Menu (Resume / Restart / Title), and Level Complete overlay.
+ * GameHUD manages the Phase 02-03 in-game HUD (survival meters, inventory slots,
+ * crystal counter, level progress bar, control hints), Pause Menu, Level Complete,
+ * and Game Over overlays.
  */
 (function (global) {
   'use strict';
@@ -13,14 +14,16 @@
      *   eventBus: FrozenExpedition.EventBus,
      *   gameState: FrozenExpedition.GameState,
      *   onRestart: Function,
-     *   onReturnToTitle: Function
+     *   onReturnToTitle: Function,
+     *   onUseItem?: Function
      * }} deps
      */
-    constructor({ eventBus, gameState, onRestart, onReturnToTitle }) {
+    constructor({ eventBus, gameState, onRestart, onReturnToTitle, onUseItem }) {
       this.eventBus = eventBus;
       this.gameState = gameState;
       this.onRestart = onRestart;
       this.onReturnToTitle = onReturnToTitle;
+      this.onUseItem = onUseItem;
 
       this.hudRootEl = document.getElementById('hud-root');
       this.crystalCountEl = document.getElementById('crystal-count');
@@ -29,44 +32,78 @@
       this.progressFillEl = document.getElementById('level-progress-fill');
       this.pauseButtonEl = document.getElementById('pause-button');
 
+      // Survival meters
+      this.healthValueEl = document.getElementById('health-value');
+      this.healthFillEl = document.getElementById('health-fill');
+      this.healthBarEl = document.getElementById('health-bar');
+      this.hungerValueEl = document.getElementById('hunger-value');
+      this.hungerFillEl = document.getElementById('hunger-fill');
+      this.hungerBarEl = document.getElementById('hunger-bar');
+      this.warmthValueEl = document.getElementById('warmth-value');
+      this.warmthFillEl = document.getElementById('warmth-fill');
+      this.warmthBarEl = document.getElementById('warmth-bar');
+
+      // Inventory buttons & quantities
+      this.foodCountEl = document.getElementById('food-count');
+      this.medkitCountEl = document.getElementById('medkit-count');
+      this.woodCountEl = document.getElementById('wood-count');
+      this.useFoodBtnEl = document.getElementById('use-food-btn');
+      this.useMedkitBtnEl = document.getElementById('use-medkit-btn');
+      this.useWoodBtnEl = document.getElementById('use-wood-btn');
+
+      // Pause menu
       this.pauseMenuEl = document.getElementById('pause-menu');
       this.resumeButtonEl = document.getElementById('resume-button');
       this.restartButtonEl = document.getElementById('restart-button');
       this.pauseTitleButtonEl = document.getElementById('pause-title-button');
 
+      // Level complete menu
       this.completeMenuEl = document.getElementById('level-complete-menu');
       this.completeCrystalsEl = document.getElementById('complete-crystals');
       this.completeTimeEl = document.getElementById('complete-time');
       this.completeRestartBtnEl = document.getElementById('complete-restart-button');
       this.completeTitleBtnEl = document.getElementById('complete-title-button');
+
+      // Game over menu
+      this.gameOverMenuEl = document.getElementById('game-over-menu');
+      this.gameOverReasonEl = document.getElementById('game-over-reason');
+      this.gameOverCrystalsEl = document.getElementById('game-over-crystals');
+      this.gameOverTimeEl = document.getElementById('game-over-time');
+      this.gameOverRestartBtnEl = document.getElementById('game-over-restart-button');
+      this.gameOverTitleBtnEl = document.getElementById('game-over-title-button');
+
       this.srStatusEl = document.getElementById('sr-status');
 
       this._onPauseClick = () => this.pauseGame();
       this._onResumeClick = () => this.resumeGame();
       this._onRestartClick = () => this.restartGame();
       this._onTitleClick = () => this.returnToTitle();
+      this._onUseFoodClick = () => this._triggerUseItem('food', this.useFoodBtnEl);
+      this._onUseMedkitClick = () => this._triggerUseItem('medkit', this.useMedkitBtnEl);
+      this._onUseWoodClick = () => this._triggerUseItem('wood', this.useWoodBtnEl);
     }
 
     init() {
       const { EVENTS } = FrozenExpedition.Config;
 
-      if (this.pauseButtonEl) {
-        this.pauseButtonEl.addEventListener('click', this._onPauseClick);
-      }
-      if (this.resumeButtonEl) {
-        this.resumeButtonEl.addEventListener('click', this._onResumeClick);
-      }
-      if (this.restartButtonEl) {
-        this.restartButtonEl.addEventListener('click', this._onRestartClick);
-      }
-      if (this.pauseTitleButtonEl) {
-        this.pauseTitleButtonEl.addEventListener('click', this._onTitleClick);
-      }
-      if (this.completeRestartBtnEl) {
-        this.completeRestartBtnEl.addEventListener('click', this._onRestartClick);
-      }
-      if (this.completeTitleBtnEl) {
-        this.completeTitleBtnEl.addEventListener('click', this._onTitleClick);
+      const clickBindings = [
+        [this.pauseButtonEl, this._onPauseClick],
+        [this.resumeButtonEl, this._onResumeClick],
+        [this.restartButtonEl, this._onRestartClick],
+        [this.pauseTitleButtonEl, this._onTitleClick],
+        [this.completeRestartBtnEl, this._onRestartClick],
+        [this.completeTitleBtnEl, this._onTitleClick],
+        [this.gameOverRestartBtnEl, this._onRestartClick],
+        [this.gameOverTitleBtnEl, this._onTitleClick],
+        [this.useFoodBtnEl, this._onUseFoodClick],
+        [this.useMedkitBtnEl, this._onUseMedkitClick],
+        [this.useWoodBtnEl, this._onUseWoodClick]
+      ];
+
+      for (const [el, handler] of clickBindings) {
+        if (el) {
+          el.addEventListener('click', handler);
+        }
       }
 
       this.eventBus.on(EVENTS.STATE_CHANGED, ({ current }) => {
@@ -81,13 +118,44 @@
         this.updateProgress(progress);
       });
 
+      this.eventBus.on(EVENTS.SURVIVAL_UPDATED, (stats) => {
+        this.updateSurvival(stats);
+      });
+
+      this.eventBus.on(EVENTS.INVENTORY_UPDATED, (counts) => {
+        this.updateInventory(counts);
+      });
+
       this.eventBus.on(EVENTS.LEVEL_COMPLETED, (summary) => {
         this._populateCompleteSummary(summary);
       });
 
+      this.eventBus.on(EVENTS.GAME_OVER, (summary) => {
+        this._populateGameOverSummary(summary);
+      });
+
       this.updateCrystals(0, this.gameState.totalCrystals);
       this.updateProgress(0);
+      this.updateSurvival({
+        health: this.gameState.survival.health,
+        hunger: this.gameState.survival.hunger,
+        warmth: this.gameState.survival.warmth,
+        maxHealth: 100,
+        maxHunger: 100,
+        maxWarmth: 100,
+        isCritical: false
+      });
+      this.updateInventory(this.gameState.inventory);
       this._syncView(this.gameState.status);
+    }
+
+    _triggerUseItem(type, buttonEl) {
+      if (typeof this.onUseItem === 'function') {
+        this.onUseItem(type);
+      }
+      if (buttonEl && typeof buttonEl.blur === 'function') {
+        buttonEl.blur();
+      }
     }
 
     pauseGame() {
@@ -153,6 +221,47 @@
       }
     }
 
+    updateSurvival(stats) {
+      if (!stats) return;
+      this._setMeter(this.healthValueEl, this.healthFillEl, this.healthBarEl, stats.health, stats.maxHealth || 100);
+      this._setMeter(this.hungerValueEl, this.hungerFillEl, this.hungerBarEl, stats.hunger, stats.maxHunger || 100);
+      this._setMeter(this.warmthValueEl, this.warmthFillEl, this.warmthBarEl, stats.warmth, stats.maxWarmth || 100);
+
+      if (this.hudRootEl) {
+        this.hudRootEl.classList.toggle('is-critical', Boolean(stats.isCritical));
+      }
+    }
+
+    _setMeter(valueEl, fillEl, barEl, current, max) {
+      const pct = Math.max(0, Math.min(100, Math.round((current / Math.max(1, max)) * 100)));
+      if (valueEl) {
+        valueEl.textContent = `${pct}%`;
+      }
+      if (fillEl) {
+        fillEl.style.width = `${pct}%`;
+      }
+      if (barEl) {
+        barEl.setAttribute('aria-valuenow', String(pct));
+      }
+    }
+
+    updateInventory(counts) {
+      if (!counts) return;
+      this._setSlotCount(this.foodCountEl, this.useFoodBtnEl, counts.food || 0);
+      this._setSlotCount(this.medkitCountEl, this.useMedkitBtnEl, counts.medkit || 0);
+      this._setSlotCount(this.woodCountEl, this.useWoodBtnEl, counts.wood || 0);
+    }
+
+    _setSlotCount(countEl, buttonEl, count) {
+      if (countEl) {
+        countEl.textContent = String(count);
+      }
+      if (buttonEl) {
+        buttonEl.disabled = count <= 0;
+        buttonEl.classList.toggle('is-empty', count <= 0);
+      }
+    }
+
     _populateCompleteSummary(summary) {
       if (this.completeCrystalsEl && summary) {
         this.completeCrystalsEl.textContent = `${summary.crystalsCollected} / ${summary.totalCrystals}`;
@@ -166,14 +275,32 @@
       }
     }
 
+    _populateGameOverSummary(summary) {
+      if (this.gameOverReasonEl && summary && summary.reason) {
+        this.gameOverReasonEl.textContent = summary.reason;
+      }
+      if (this.gameOverCrystalsEl && summary) {
+        this.gameOverCrystalsEl.textContent = `${summary.crystalsCollected} / ${summary.totalCrystals}`;
+      }
+      if (this.gameOverTimeEl && summary) {
+        this.gameOverTimeEl.textContent = `${summary.timeSeconds.toFixed(1)}s`;
+      }
+      this._announce('Game Over. Select Restart Level to try again.');
+      if (this.gameOverRestartBtnEl) {
+        this.gameOverRestartBtnEl.focus();
+      }
+    }
+
     _syncView(status) {
       const { GAME_STATES } = FrozenExpedition.Config;
       const showHud =
         status === GAME_STATES.PLAYING ||
         status === GAME_STATES.PAUSED ||
-        status === GAME_STATES.LEVEL_COMPLETE;
+        status === GAME_STATES.LEVEL_COMPLETE ||
+        status === GAME_STATES.GAME_OVER;
       const showPause = status === GAME_STATES.PAUSED;
       const showComplete = status === GAME_STATES.LEVEL_COMPLETE;
+      const showGameOver = status === GAME_STATES.GAME_OVER;
 
       if (this.hudRootEl) {
         this.hudRootEl.hidden = !showHud;
@@ -181,6 +308,7 @@
 
       this._toggleOverlay(this.pauseMenuEl, showPause);
       this._toggleOverlay(this.completeMenuEl, showComplete);
+      this._toggleOverlay(this.gameOverMenuEl, showGameOver);
     }
 
     _toggleOverlay(el, visible) {
@@ -201,12 +329,24 @@
     }
 
     destroy() {
-      if (this.pauseButtonEl) this.pauseButtonEl.removeEventListener('click', this._onPauseClick);
-      if (this.resumeButtonEl) this.resumeButtonEl.removeEventListener('click', this._onResumeClick);
-      if (this.restartButtonEl) this.restartButtonEl.removeEventListener('click', this._onRestartClick);
-      if (this.pauseTitleButtonEl) this.pauseTitleButtonEl.removeEventListener('click', this._onTitleClick);
-      if (this.completeRestartBtnEl) this.completeRestartBtnEl.removeEventListener('click', this._onRestartClick);
-      if (this.completeTitleBtnEl) this.completeTitleBtnEl.removeEventListener('click', this._onTitleClick);
+      const clickBindings = [
+        [this.pauseButtonEl, this._onPauseClick],
+        [this.resumeButtonEl, this._onResumeClick],
+        [this.restartButtonEl, this._onRestartClick],
+        [this.pauseTitleButtonEl, this._onTitleClick],
+        [this.completeRestartBtnEl, this._onRestartClick],
+        [this.completeTitleBtnEl, this._onTitleClick],
+        [this.gameOverRestartBtnEl, this._onRestartClick],
+        [this.gameOverTitleBtnEl, this._onTitleClick],
+        [this.useFoodBtnEl, this._onUseFoodClick],
+        [this.useMedkitBtnEl, this._onUseMedkitClick],
+        [this.useWoodBtnEl, this._onUseWoodClick]
+      ];
+      for (const [el, handler] of clickBindings) {
+        if (el) {
+          el.removeEventListener('click', handler);
+        }
+      }
     }
   }
 

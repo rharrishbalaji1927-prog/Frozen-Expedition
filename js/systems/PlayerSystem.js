@@ -109,12 +109,21 @@
         this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 9, 1.15);
       }
 
-      // 5. Safety respawn if player falls into a gap below level floor
+      // 5. Safety respawn + cold-shock damage if player falls into a gap below level floor
       if (p.y > GAME_CONFIG.VIRTUAL_HEIGHT + CAMERA_CONFIG.FALL_RESPAWN_MARGIN) {
         const safePoint = levelSystem ? levelSystem.getSpawnPoint() : this.spawnPoint;
         this.spawnAt(safePoint.x, safePoint.y);
         if (this.context.camera && levelSystem) {
           this.context.camera.follow(p, dt, levelSystem.getLevelWidth(), true);
+        }
+        const survivalSystem = this.context.systemRegistry
+          ? this.context.systemRegistry.get('SurvivalSystem')
+          : null;
+        if (survivalSystem) {
+          survivalSystem.applyDamage(
+            FrozenExpedition.Config.SURVIVAL_CONFIG.CHASM_FALL_DAMAGE,
+            'Fell into a glacial chasm.'
+          );
         }
       }
 

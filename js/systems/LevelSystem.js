@@ -18,6 +18,7 @@
       this.activeLevelIndex = 0;
       this.levelData = null;
       this.crystals = [];
+      this.pickups = [];
       this.sparkleParticles = [];
       this.endpointReached = false;
       this.animTime = 0;
@@ -62,6 +63,15 @@
         radius: 14,
         collected: false,
         phase: idx * 0.65
+      }));
+      this.pickups = this.levelData.pickups.map((item, idx) => ({
+        id: idx + 1,
+        type: item.type,
+        x: item.x,
+        y: item.y,
+        radius: 15,
+        collected: false,
+        phase: idx * 0.8 + 0.4
       }));
       this.sparkleParticles.length = 0;
       this.endpointReached = false;
@@ -141,6 +151,21 @@
           { x: 3140, y: groundY - 56 }
         ],
 
+        // Collectible survival supplies: Food, Wood, and Medical Kits
+        pickups: [
+          { type: 'food', x: 335, y: groundY - 26 },
+          { type: 'wood', x: 590, y: groundY - 26 },
+          { type: 'food', x: 1205, y: groundY - 26 },
+          { type: 'wood', x: 1410, y: groundY - 26 },
+          { type: 'medkit', x: 1455, y: 344 },
+          { type: 'wood', x: 1810, y: groundY - 26 },
+          { type: 'food', x: 2080, y: groundY - 26 },
+          { type: 'medkit', x: 2135, y: 398 },
+          { type: 'food', x: 2618, y: 444 },
+          { type: 'wood', x: 2832, y: groundY - 26 },
+          { type: 'medkit', x: 3210, y: groundY - 26 }
+        ],
+
         // Decorative world-space pine trees placed on solid ground segments
         worldTrees: [
           { x: 52, y: groundY, scale: 0.95, depth: 1, phase: 0.3 },
@@ -206,6 +231,33 @@
         }
       }
 
+      // 1b. Survival supply pickup detection (food, wood, medical kits)
+      const inventorySystem = this.context.systemRegistry.get('InventorySystem');
+      for (const pickup of this.pickups) {
+        if (pickup.collected) continue;
+        const bobY = pickup.y + Math.sin(this.animTime * 2.8 + pickup.phase) * 3.5;
+        const dx = playerCenterX - pickup.x;
+        const dy = playerCenterY - bobY;
+        const pickupRadius = pickup.radius + 20;
+
+        if (dx * dx + dy * dy <= pickupRadius * pickupRadius) {
+          pickup.collected = true;
+          const burstColors = {
+            food: 'rgba(255, 198, 102,',
+            wood: 'rgba(222, 162, 104,',
+            medkit: 'rgba(255, 118, 128,'
+          };
+          this._spawnSparkles(
+            pickup.x,
+            bobY,
+            burstColors[pickup.type] || 'rgba(170, 245, 255,'
+          );
+          if (inventorySystem) {
+            inventorySystem.addItem(pickup.type, 1);
+          }
+        }
+      }
+
       // 2. Progress toward endpoint
       const startX = this.levelData.spawn.x;
       const endX = this.levelData.endpoint.x + this.levelData.endpoint.width * 0.4;
@@ -265,6 +317,7 @@
       this._renderObstacles(ctx);
       this._renderEndpoint(ctx);
       this._renderCrystals(ctx);
+      this._renderPickups(ctx);
       this._renderSparkles(ctx);
     }
 
@@ -591,7 +644,123 @@
       ctx.fill();
     }
 
+    _renderPickups(ctx) {
+      for (const item of this.pickups) {
+        if (item.collected) continue;
+        const cy = item.y + Math.sin(this.animTime * 2.8 + item.phase) * 3.5;
+        const cx = item.x;
+
+        if (item.type === 'food') {
+          this._drawFoodPickup(ctx, cx, cy);
+        } else if (item.type === 'wood') {
+          this._drawWoodPickup(ctx, cx, cy);
+        } else if (item.type === 'medkit') {
+          this._drawMedkitPickup(ctx, cx, cy);
+        }
+      }
+    }
+
+    _drawFoodPickup(ctx, cx, cy) {
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 24);
+      glow.addColorStop(0, 'rgba(255, 194, 92, 0.45)');
+      glow.addColorStop(1, 'rgba(255, 194, 92, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Insulated ration pouch
+      ctx.fillStyle = '#c8712c';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - 12, cy - 10, 24, 20, 5) : ctx.rect(cx - 12, cy - 10, 24, 20);
+      ctx.fill();
+
+      ctx.fillStyle = '#f4b459';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - 12, cy - 10, 24, 7, 4) : ctx.rect(cx - 12, cy - 10, 24, 7);
+      ctx.fill();
+
+      // Leaf/grain emblem
+      ctx.fillStyle = '#fff3d4';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 3, 5, 3.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffd999';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - 11.5, cy - 9.5, 23, 19);
+    }
+
+    _drawWoodPickup(ctx, cx, cy) {
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 24);
+      glow.addColorStop(0, 'rgba(232, 168, 108, 0.42)');
+      glow.addColorStop(1, 'rgba(232, 168, 108, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stacked firewood logs
+      const logs = [
+        { x: cx - 12, y: cy + 1, w: 24, h: 7, color: '#6f472c' },
+        { x: cx - 10, y: cy - 5, w: 22, h: 7, color: '#8a5938' },
+        { x: cx - 7, y: cy - 10, w: 18, h: 6, color: '#a06a45' }
+      ];
+      for (const log of logs) {
+        ctx.fillStyle = log.color;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(log.x, log.y, log.w, log.h, 3) : ctx.rect(log.x, log.y, log.w, log.h);
+        ctx.fill();
+        ctx.fillStyle = '#e5be91';
+        ctx.beginPath();
+        ctx.arc(log.x + log.w - 2.5, log.y + log.h * 0.5, log.h * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rope binding
+      ctx.strokeStyle = '#d9c5a0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 2, cy - 10);
+      ctx.lineTo(cx - 2, cy + 8);
+      ctx.stroke();
+    }
+
+    _drawMedkitPickup(ctx, cx, cy) {
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+      glow.addColorStop(0, 'rgba(255, 110, 122, 0.45)');
+      glow.addColorStop(1, 'rgba(255, 110, 122, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top carry handle
+      ctx.strokeStyle = '#9ac6df';
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(cx - 5, cy - 13, 10, 4);
+
+      // White medical case
+      ctx.fillStyle = '#f3faff';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - 13, cy - 9, 26, 20, 4) : ctx.rect(cx - 13, cy - 9, 26, 20);
+      ctx.fill();
+
+      ctx.strokeStyle = '#8cc2e0';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(cx - 12.5, cy - 8.5, 25, 19);
+
+      // Red cross emblem
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(cx - 2.2, cy - 5, 4.4, 12);
+      ctx.fillRect(cx - 6, cy - 1.2, 12, 4.4);
+    }
+
     _spawnCrystalSparkles(x, y) {
+      this._spawnSparkles(x, y, 'rgba(170, 245, 255,');
+    }
+
+    _spawnSparkles(x, y, colorPrefix) {
       for (let i = 0; i < 12; i += 1) {
         const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
         const speed = 45 + Math.random() * 85;
@@ -602,7 +771,8 @@
           vy: Math.sin(angle) * speed,
           radius: 2 + Math.random() * 2.5,
           life: 0.45,
-          maxLife: 0.45
+          maxLife: 0.45,
+          colorPrefix: colorPrefix || 'rgba(170, 245, 255,'
         });
       }
     }
@@ -623,7 +793,7 @@
     _renderSparkles(ctx) {
       for (const pt of this.sparkleParticles) {
         const alpha = Math.max(0, pt.life / pt.maxLife);
-        ctx.fillStyle = `rgba(170, 245, 255, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = `${pt.colorPrefix || 'rgba(170, 245, 255,'} ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
         ctx.fill();

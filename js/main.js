@@ -1,5 +1,5 @@
 /**
- * Application entry point for Frozen Expedition (Phase 02).
+ * Application entry point for Frozen Expedition (Phase 03).
  * Bootstraps core engine, input, camera, renderers, systems, HUD, and main loop.
  */
 (function (global) {
@@ -24,13 +24,15 @@
     const levelSystem = new FrozenExpedition.LevelSystem();
     const collisionSystem = new FrozenExpedition.CollisionSystem();
     const playerSystem = new FrozenExpedition.PlayerSystem();
+    const inventorySystem = new FrozenExpedition.InventorySystem();
+    const survivalSystem = new FrozenExpedition.SurvivalSystem();
 
     // Register systems in deterministic update/render order
     systemRegistry.register(levelSystem);
     systemRegistry.register(collisionSystem);
     systemRegistry.register(playerSystem);
-    systemRegistry.register(new FrozenExpedition.InventorySystem());
-    systemRegistry.register(new FrozenExpedition.SurvivalSystem());
+    systemRegistry.register(inventorySystem);
+    systemRegistry.register(survivalSystem);
 
     const startScreenUI = new FrozenExpedition.StartScreenUI({ eventBus, gameState });
 
@@ -43,6 +45,8 @@
       camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
       gameHUD.updateCrystals(0, levelSystem.getTotalCrystals());
       gameHUD.updateProgress(0);
+      gameHUD.updateSurvival(survivalSystem.getStats());
+      gameHUD.updateInventory(inventorySystem.getAllCounts());
     }
 
     function restartLevel() {
@@ -62,7 +66,8 @@
       eventBus,
       gameState,
       onRestart: restartLevel,
-      onReturnToTitle: returnToTitle
+      onReturnToTitle: returnToTitle,
+      onUseItem: (type) => inventorySystem.useItem(type)
     });
 
     // Reset world when Play is clicked from Start Screen
@@ -116,7 +121,7 @@
           horizonY
         );
 
-        // 2. World-space level geometry, crystals, outpost & player
+        // 2. World-space level geometry, crystals, pickups, outpost & player
         ctx.save();
         ctx.scale(camera.scale, camera.scale);
         ctx.translate(-camera.x, -camera.y);
@@ -169,6 +174,8 @@
       levelSystem,
       collisionSystem,
       playerSystem,
+      inventorySystem,
+      survivalSystem,
       startScreenUI,
       gameHUD,
       gameLoop,

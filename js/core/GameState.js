@@ -11,7 +11,7 @@
      * @param {FrozenExpedition.EventBus} eventBus
      */
     constructor(eventBus) {
-      const { GAME_STATES } = FrozenExpedition.Config;
+      const { GAME_STATES, SURVIVAL_CONFIG } = FrozenExpedition.Config;
       this.eventBus = eventBus;
       this.status = GAME_STATES.BOOT;
       this.previousStatus = null;
@@ -21,6 +21,17 @@
       this.crystalsCollected = 0;
       this.totalCrystals = 12;
       this.levelProgress = 0;
+      this.survival = {
+        health: SURVIVAL_CONFIG.MAX_HEALTH,
+        hunger: SURVIVAL_CONFIG.MAX_HUNGER,
+        warmth: SURVIVAL_CONFIG.MAX_WARMTH
+      };
+      this.inventory = {
+        food: 0,
+        wood: 0,
+        medkit: 0
+      };
+      this.gameOverReason = '';
     }
 
     /**
@@ -56,9 +67,17 @@
     }
 
     resetRunState() {
+      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
       this.activeSeconds = 0;
       this.crystalsCollected = 0;
       this.levelProgress = 0;
+      this.gameOverReason = '';
+      this.survival.health = SURVIVAL_CONFIG.MAX_HEALTH;
+      this.survival.hunger = SURVIVAL_CONFIG.MAX_HUNGER;
+      this.survival.warmth = SURVIVAL_CONFIG.MAX_WARMTH;
+      this.inventory.food = 0;
+      this.inventory.wood = 0;
+      this.inventory.medkit = 0;
     }
 
     isPlaying() {
@@ -71,6 +90,10 @@
 
     isLevelComplete() {
       return this.status === FrozenExpedition.Config.GAME_STATES.LEVEL_COMPLETE;
+    }
+
+    isGameOver() {
+      return this.status === FrozenExpedition.Config.GAME_STATES.GAME_OVER;
     }
 
     isStartScreen() {

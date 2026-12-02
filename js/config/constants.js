@@ -1,5 +1,5 @@
 /**
- * Global configuration, state enums, physics tuning, event names, and 20-phase constants.
+ * Global configuration, state enums, physics/survival tuning, event names, and 20-phase constants.
  * Loaded first to initialize the FrozenExpedition namespace without ES module CORS issues on file://.
  */
 (function (global) {
@@ -9,7 +9,7 @@
 
   const GAME_CONFIG = Object.freeze({
     TITLE: 'FROZEN EXPEDITION',
-    CURRENT_PHASE: 2,
+    CURRENT_PHASE: 3,
     TOTAL_PLANNED_PHASES: 20,
     MAX_DELTA_SECONDS: 0.05,
     MAX_DEVICE_PIXEL_RATIO: 2,
@@ -23,7 +23,8 @@
     START_SCREEN: 'start_screen',
     PLAYING: 'playing',
     PAUSED: 'paused',
-    LEVEL_COMPLETE: 'level_complete'
+    LEVEL_COMPLETE: 'level_complete',
+    GAME_OVER: 'game_over'
   });
 
   const PLAYER_CONFIG = Object.freeze({
@@ -47,6 +48,26 @@
     FALL_RESPAWN_MARGIN: 140
   });
 
+  const SURVIVAL_CONFIG = Object.freeze({
+    MAX_HEALTH: 100,
+    MAX_HUNGER: 100,
+    MAX_WARMTH: 100,
+    HUNGER_DECAY_PER_SEC: 1.65,
+    WARMTH_DECAY_PER_SEC: 2.1,
+    STARVATION_DAMAGE_PER_SEC: 4.5,
+    HYPOTHERMIA_DAMAGE_PER_SEC: 5.5,
+    CHASM_FALL_DAMAGE: 15,
+    FOOD_HUNGER_RESTORE: 35,
+    MEDKIT_HEALTH_RESTORE: 40,
+    WOOD_WARMTH_RESTORE: 30
+  });
+
+  const ITEM_TYPES = Object.freeze({
+    FOOD: 'food',
+    WOOD: 'wood',
+    MEDKIT: 'medkit'
+  });
+
   const EVENTS = Object.freeze({
     ENGINE_READY: 'engine:ready',
     STATE_CHANGED: 'state:changed',
@@ -54,25 +75,29 @@
     GAME_PAUSED: 'game:paused',
     GAME_RESUMED: 'game:resumed',
     GAME_RESTARTED: 'game:restarted',
+    GAME_OVER: 'game:over',
     RETURN_TO_TITLE: 'game:returnToTitle',
     CANVAS_RESIZED: 'canvas:resized',
 
     PLAYER_MOVED: 'player:moved',
     PLAYER_STATE_CHANGED: 'player:stateChanged',
+    PLAYER_DIED: 'player:died',
     COLLISION_DETECTED: 'collision:detected',
     CRYSTAL_COLLECTED: 'crystal:collected',
+    ITEM_COLLECTED: 'inventory:itemCollected',
+    ITEM_USED: 'inventory:itemUsed',
+    INVENTORY_UPDATED: 'inventory:updated',
+    SURVIVAL_UPDATED: 'survival:updated',
     LEVEL_PROGRESS: 'level:progress',
     LEVEL_COMPLETED: 'level:completed',
 
-    // Reserved event contracts for future phases (Phases 03-20)
-    INVENTORY_UPDATED: 'inventory:updated',
-    SURVIVAL_UPDATED: 'survival:updated',
+    // Reserved event contracts for future phases (Phases 04-20)
     LEVEL_CHANGED: 'level:changed'
   });
 
   /**
    * Five-level progression manifest.
-   * Level 1 test section is playable in Phase 02; Levels 2-5 are reserved for future phases.
+   * Level 1 test section is playable in Phases 02-03; Levels 2-5 are reserved for future phases.
    */
   const LEVEL_MANIFEST = Object.freeze([
     { id: 1, key: 'frost_outpost', name: 'Frostbite Outpost' },
@@ -125,6 +150,8 @@
     GAME_STATES,
     PLAYER_CONFIG,
     CAMERA_CONFIG,
+    SURVIVAL_CONFIG,
+    ITEM_TYPES,
     EVENTS,
     LEVEL_MANIFEST,
     ARCTIC_PALETTE

@@ -13,7 +13,13 @@
     KeyD: 'right',
     ArrowRight: 'right',
     Space: 'jump',
-    Escape: 'pause'
+    Escape: 'pause',
+    Digit1: 'useFood',
+    Numpad1: 'useFood',
+    Digit2: 'useMedkit',
+    Numpad2: 'useMedkit',
+    Digit3: 'useWood',
+    Numpad3: 'useWood'
   });
 
   const KEY_TO_ACTION = Object.freeze({
@@ -25,7 +31,10 @@
     ArrowRight: 'right',
     ' ': 'jump',
     Spacebar: 'jump',
-    Escape: 'pause'
+    Escape: 'pause',
+    1: 'useFood',
+    2: 'useMedkit',
+    3: 'useWood'
   });
 
   class InputManager {
@@ -52,6 +61,9 @@
         this.held.delete('left');
         this.held.delete('right');
         this.held.delete('jump');
+        this.held.delete('useFood');
+        this.held.delete('useMedkit');
+        this.held.delete('useWood');
       }
     }
 

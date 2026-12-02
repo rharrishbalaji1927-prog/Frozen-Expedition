@@ -244,14 +244,173 @@ body {
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 0.65rem;
   padding: clamp(0.75rem, 1.8vw, 1.25rem);
   pointer-events: none;
   z-index: 8;
 }
 
+.hud-root.is-critical::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 85px rgba(230, 57, 70, 0.42);
+}
+
 .hud-root[hidden] {
   display: none;
+}
+
+/* Survival Vitals & Inventory Row (Phase 03) */
+.hud-survival-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.hud-vitals {
+  flex: 1 1 320px;
+  max-inline-size: 460px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(84px, 1fr));
+  gap: 0.75rem;
+}
+
+.vital-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.vital-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.vital-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(208, 238, 255, 0.86);
+}
+
+.vital-value {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.vital-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.vital-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 120ms linear;
+}
+
+.vital-fill--health {
+  background: linear-gradient(90deg, #e63946 0%, #ff758f 100%);
+  box-shadow: 0 0 8px rgba(230, 57, 70, 0.5);
+}
+
+.vital-fill--hunger {
+  background: linear-gradient(90deg, #e07a16 0%, #ffbe55 100%);
+  box-shadow: 0 0 8px rgba(255, 190, 85, 0.45);
+}
+
+.vital-fill--warmth {
+  background: linear-gradient(90deg, #2196f3 0%, #6ee7ff 100%);
+  box-shadow: 0 0 8px rgba(110, 231, 255, 0.45);
+}
+
+.hud-inventory {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  pointer-events: auto;
+}
+
+.inv-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 40px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(190, 232, 255, 0.32);
+  background: rgba(15, 42, 70, 0.78);
+  color: var(--snow-white);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+
+.inv-slot:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(184, 236, 255, 0.72);
+  background: rgba(25, 66, 108, 0.9);
+}
+
+.inv-slot.is-empty,
+.inv-slot:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.inv-key {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.08rem 0.3rem;
+  border-radius: 0.3rem;
+  background: rgba(6, 19, 34, 0.72);
+  border: 1px solid rgba(190, 232, 255, 0.28);
+  color: var(--frost-cyan);
+}
+
+.inv-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.inv-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(220, 242, 255, 0.88);
+}
+
+.inv-count {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-eyebrow--danger {
+  color: #ff858f;
+}
+
+.modal-panel--danger {
+  border-color: rgba(255, 133, 143, 0.38);
 }
 
 .hud-top-bar {
@@ -381,6 +540,7 @@ body {
 
 /* Bottom Control Instructions Bar */
 .controls-bar {
+  margin-top: auto;
   align-self: center;
   display: inline-flex;
   align-items: center;
