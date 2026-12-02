@@ -34,6 +34,7 @@
         onIce: false,
         groundCollider: null,
         invulnTimer: 0,
+        hitFlashTimer: 0,
         windForceX: 0,
         inWindZone: false,
         state: 'idle',
@@ -64,6 +65,7 @@
       this.player.onIce = false;
       this.player.groundCollider = null;
       this.player.invulnTimer = 0;
+      this.player.hitFlashTimer = 0;
       this.player.windForceX = 0;
       this.player.inWindZone = false;
       this.player.state = 'idle';
@@ -82,6 +84,7 @@
       const p = this.player;
       p.animTime += dt;
       p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       const preImpactVy = p.vy;
 
       // Carry player smoothly when standing on a moving platform
@@ -239,8 +242,9 @@
         return false;
       }
 
-      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      const { PLAYER_CONFIG, EVENTS } = FrozenExpedition.Config;
       p.invulnTimer = PLAYER_CONFIG.HAZARD_INVULN_SECONDS;
+      p.hitFlashTimer = 0.24;
       if (knockbackVx) {
         p.vx = knockbackVx;
       }
@@ -249,6 +253,9 @@
         p.isGrounded = false;
       }
       this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height * 0.6, 10, 1.2);
+      if (this.context && this.context.camera && typeof this.context.camera.triggerShake === 'function') {
+        this.context.camera.triggerShake(Math.min(10, 5 + damage * 0.16), 0.22);
+      }
 
       const survivalSystem =
         this.context && this.context.systemRegistry
@@ -256,6 +263,13 @@
           : null;
       if (survivalSystem) {
         survivalSystem.applyDamage(damage, cause);
+      }
+      if (this.context && this.context.eventBus) {
+        this.context.eventBus.emit(EVENTS.PLAYER_DAMAGED, {
+          damage,
+          cause,
+          invulnSeconds: PLAYER_CONFIG.HAZARD_INVULN_SECONDS
+        });
       }
       return true;
     }

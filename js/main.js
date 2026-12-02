@@ -23,6 +23,7 @@
 
     const levelSystem = new FrozenExpedition.LevelSystem();
     const collisionSystem = new FrozenExpedition.CollisionSystem();
+    const enemySystem = new FrozenExpedition.EnemySystem();
     const playerSystem = new FrozenExpedition.PlayerSystem();
     const inventorySystem = new FrozenExpedition.InventorySystem();
     const survivalSystem = new FrozenExpedition.SurvivalSystem();
@@ -30,6 +31,7 @@
     // Register systems in deterministic update/render order
     systemRegistry.register(levelSystem);
     systemRegistry.register(collisionSystem);
+    systemRegistry.register(enemySystem);
     systemRegistry.register(playerSystem);
     systemRegistry.register(inventorySystem);
     systemRegistry.register(survivalSystem);
@@ -235,7 +237,7 @@
         // 2. World-space level geometry, crystals, pickups, outpost & player
         ctx.save();
         ctx.scale(camera.scale, camera.scale);
-        ctx.translate(-camera.x, -camera.y);
+        ctx.translate(-(camera.x + (camera.shakeX || 0)), -(camera.y + (camera.shakeY || 0)));
         systemRegistry.renderAll(ctx, {
           width: camera.viewWidth,
           height: camera.viewHeight
@@ -290,6 +292,7 @@
       systemRegistry,
       levelSystem,
       collisionSystem,
+      enemySystem,
       playerSystem,
       inventorySystem,
       survivalSystem,

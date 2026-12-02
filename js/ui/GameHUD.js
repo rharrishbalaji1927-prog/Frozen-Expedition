@@ -41,6 +41,7 @@
       this.bannerTitleEl = document.getElementById('banner-title');
       this.bannerSubtitleEl = document.getElementById('banner-subtitle');
       this._bannerTimer = null;
+      this._hurtTimer = null;
 
       // Survival meters
       this.healthValueEl = document.getElementById('health-value');
@@ -183,6 +184,10 @@
 
       this.eventBus.on(EVENTS.GAME_OVER, (summary) => {
         this._populateGameOverSummary(summary);
+      });
+
+      this.eventBus.on(EVENTS.PLAYER_DAMAGED, (info) => {
+        this._triggerHurtFeedback(info);
       });
 
       this.updateCrystals(0, this.gameState.totalCrystals);
@@ -476,6 +481,24 @@
       this._toggleOverlay(this.transitionOverlayEl, showTransition);
       this._toggleOverlay(this.completeMenuEl, showComplete);
       this._toggleOverlay(this.gameOverMenuEl, showGameOver);
+    }
+
+    _triggerHurtFeedback(info) {
+      if (this.hudRootEl) {
+        if (this._hurtTimer && typeof global.clearTimeout === 'function') {
+          global.clearTimeout(this._hurtTimer);
+        }
+        this.hudRootEl.classList.toggle('is-hurt', true);
+        this._hurtTimer = global.setTimeout(() => {
+          this._hurtTimer = null;
+          if (this.hudRootEl) {
+            this.hudRootEl.classList.toggle('is-hurt', false);
+          }
+        }, 240);
+      }
+      if (info && info.cause) {
+        this._announce(info.cause);
+      }
     }
 
     _toggleOverlay(el, visible) {

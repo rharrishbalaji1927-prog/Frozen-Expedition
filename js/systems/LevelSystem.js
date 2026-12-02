@@ -199,6 +199,14 @@
         this.context.arcticRenderer.setLevelTheme(this.levelData.id);
       }
 
+      const enemySystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('EnemySystem')
+          : null;
+      if (enemySystem && typeof enemySystem.loadForLevel === 'function') {
+        enemySystem.loadForLevel(this.levelData);
+      }
+
       if (this.context && this.context.gameState) {
         this.context.gameState.currentLevelId = this.levelData.id;
         this.context.gameState.totalCrystals = this.crystals.length;
@@ -303,6 +311,11 @@
         patrols: [
           { x: 1220, y: groundY - 30, minX: 1050, maxX: 1470, speed: 125, dir: 1 },
           { x: 3020, y: groundY - 30, minX: 2820, maxX: 3290, speed: 145, dir: -1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 2260, y: groundY - 32, minX: 2120, maxX: 2515, dir: -1 },
+          { type: 'ice_sentinel', x: 3110, y: groundY - 134, minX: 2940, maxX: 3300, dir: -1 }
         ],
 
         crystals: [
@@ -411,6 +424,12 @@
         patrols: [
           { x: 1740, y: groundY - 30, minX: 1690, maxX: 1940, speed: 135, dir: 1 },
           { x: 3520, y: groundY - 30, minX: 3440, maxX: 3650, speed: 150, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 1810, y: groundY - 32, minX: 1695, maxX: 1965, dir: -1 },
+          { type: 'storm_wraith', x: 2610, y: groundY - 210, minX: 2490, maxX: 2820, dir: 1 },
+          { type: 'ice_sentinel', x: 3000, y: 205, minX: 2890, maxX: 3100, dir: -1 }
         ],
 
         switches: [
@@ -529,6 +548,13 @@
           { x: 1540, y: groundY - 30, minX: 1490, maxX: 1625, speed: 145, dir: 1 },
           { x: 2980, y: groundY - 30, minX: 2885, maxX: 3270, speed: 170, dir: -1 },
           { x: 3740, y: groundY - 30, minX: 3670, maxX: 3790, speed: 155, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 2630, y: groundY - 32, minX: 2585, maxX: 2745, dir: -1 },
+          { type: 'frost_crawler', x: 3040, y: groundY - 32, minX: 2880, maxX: 3275, dir: 1 },
+          { type: 'ice_sentinel', x: 3030, y: 205, minX: 2890, maxX: 3250, dir: -1 },
+          { type: 'storm_wraith', x: 3740, y: groundY - 210, minX: 3650, maxX: 3980, dir: 1 }
         ],
 
         // Blizzard headwind zones pushing left & draining warmth faster
@@ -659,6 +685,14 @@
           { x: 4060, y: groundY - 30, minX: 4020, maxX: 4125, speed: 150, dir: 1 }
         ],
 
+        enemies: [
+          { type: 'frost_crawler', x: 265, y: groundY - 32, minX: 215, maxX: 375, dir: 1 },
+          { type: 'frost_crawler', x: 1860, y: groundY - 32, minX: 1755, maxX: 2155, dir: -1 },
+          { type: 'ice_sentinel', x: 1960, y: 195, minX: 1825, maxX: 2130, dir: -1 },
+          { type: 'storm_wraith', x: 3240, y: groundY - 215, minX: 3150, maxX: 3425, dir: 1 },
+          { type: 'ice_sentinel', x: 3610, y: 245, minX: 3510, maxX: 3790, dir: -1 }
+        ],
+
         windZones: [
           { x: 720, y: 200, width: 580, height: 360, forceX: -165 },
           { x: 2980, y: 190, width: 800, height: 370, forceX: -175 }
@@ -756,6 +790,11 @@
           { x: 460, y: groundY - 46, width: 52, height: 46, type: 'boulder' },
           { x: 1890, y: groundY - 68, width: 56, height: 68, type: 'ice_pillar' },
           { x: 2940, y: groundY - 52, width: 54, height: 52, type: 'boulder' }
+        ],
+
+        // Gentle beginner Arctic stalker introduction on the final open ground stretch
+        enemies: [
+          { type: 'frost_crawler', x: 2680, y: groundY - 32, minX: 2540, maxX: 2870, dir: -1, allowLunge: false }
         ],
 
         // 12 Collectible Ice Crystals along jump arcs and elevated ridges
@@ -1082,9 +1121,14 @@
 
     _updatePatrols(dt, playerSystem) {
       const p = playerSystem.player;
+      const pCx = p.x + p.width * 0.5;
+      const levelId = this.levelData ? this.levelData.id : 1;
       for (const pt of this.patrols) {
-        pt.x += pt.dir * pt.speed * dt;
-        pt.spin += dt * 4.5 * pt.dir;
+        const ptCx = pt.x + pt.width * 0.5;
+        const nearPlayer = levelId >= 3 && Math.abs(pCx - ptCx) <= 170 && Math.abs(p.y - pt.y) <= 95;
+        const activeSpeed = nearPlayer ? pt.speed * 1.32 : pt.speed;
+        pt.x += pt.dir * activeSpeed * dt;
+        pt.spin += dt * (nearPlayer ? 7.2 : 4.5) * pt.dir;
         if (pt.x <= pt.minX) {
           pt.x = pt.minX;
           pt.dir = 1;

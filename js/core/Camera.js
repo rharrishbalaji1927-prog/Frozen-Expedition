@@ -15,6 +15,22 @@
       this.scale = 1;
       this.viewWidth = 1280;
       this.viewHeight = GAME_CONFIG.VIRTUAL_HEIGHT;
+      this.shakeTime = 0;
+      this.shakeDuration = 0;
+      this.shakeIntensity = 0;
+      this.shakeX = 0;
+      this.shakeY = 0;
+    }
+
+    /**
+     * Trigger brief subtle impact shake on damage or heavy collisions.
+     * @param {number} [intensity=7]
+     * @param {number} [duration=0.22]
+     */
+    triggerShake(intensity = 7, duration = 0.22) {
+      this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+      this.shakeDuration = Math.max(this.shakeDuration, duration);
+      this.shakeTime = Math.max(this.shakeTime, duration);
     }
 
     /**
@@ -48,6 +64,21 @@
         this.viewWidth * CAMERA_CONFIG.LOOKAHEAD_RATIO;
       const clampedTargetX = Math.max(0, Math.min(maxScrollX, desiredX));
 
+      if (this.shakeTime > 0 && !immediate) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+        const ratio = this.shakeTime / Math.max(0.01, this.shakeDuration);
+        const amp = this.shakeIntensity * ratio;
+        this.shakeX = Math.sin(this.shakeTime * 72) * amp;
+        this.shakeY = Math.cos(this.shakeTime * 58) * amp * 0.65;
+        if (this.shakeTime === 0) {
+          this.shakeIntensity = 0;
+          this.shakeDuration = 0;
+        }
+      } else {
+        this.shakeX = 0;
+        this.shakeY = 0;
+      }
+
       if (immediate) {
         this.x = clampedTargetX;
         return;
@@ -61,6 +92,11 @@
     reset() {
       this.x = 0;
       this.y = 0;
+      this.shakeTime = 0;
+      this.shakeDuration = 0;
+      this.shakeIntensity = 0;
+      this.shakeX = 0;
+      this.shakeY = 0;
     }
   }
 

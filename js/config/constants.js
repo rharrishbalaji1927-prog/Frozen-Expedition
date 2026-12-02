@@ -91,6 +91,7 @@
 
     PLAYER_MOVED: 'player:moved',
     PLAYER_STATE_CHANGED: 'player:stateChanged',
+    PLAYER_DAMAGED: 'player:damaged',
     PLAYER_DIED: 'player:died',
     COLLISION_DETECTED: 'collision:detected',
     CRYSTAL_COLLECTED: 'crystal:collected',
@@ -258,6 +259,63 @@
     crystalEdge: '#1a8bc2'
   });
 
+  const ENEMY_CONFIG = Object.freeze({
+    ARCHETYPES: Object.freeze({
+      frost_crawler: Object.freeze({
+        width: 40,
+        height: 32,
+        patrolSpeed: 92,
+        chaseSpeed: 158,
+        lungeSpeed: 285,
+        detectRange: 235,
+        lungeRange: 108,
+        alertDuration: 0.24,
+        windupDuration: 0.28,
+        attackDuration: 0.34,
+        recoverDuration: 0.72,
+        damage: 16,
+        knockbackVx: 220,
+        knockbackVy: -275
+      }),
+      ice_sentinel: Object.freeze({
+        width: 36,
+        height: 36,
+        patrolSpeed: 72,
+        detectRange: 340,
+        windupDuration: 0.56,
+        recoverDuration: 1.65,
+        projectileSpeed: 285,
+        projectileRadius: 7,
+        projectileDamage: 16,
+        contactDamage: 18,
+        knockbackVx: 210,
+        knockbackVy: -265
+      }),
+      storm_wraith: Object.freeze({
+        width: 44,
+        height: 30,
+        patrolSpeed: 118,
+        swoopSpeed: 305,
+        detectRange: 270,
+        alertDuration: 0.2,
+        windupDuration: 0.34,
+        attackDuration: 0.58,
+        recoverDuration: 0.95,
+        damage: 20,
+        knockbackVx: 240,
+        knockbackVy: -290
+      })
+    }),
+    LEVEL_SCALING: Object.freeze({
+      1: Object.freeze({ speedMult: 0.82, aggressionMult: 0.84, cooldownMult: 1.25, damageMult: 0.85 }),
+      2: Object.freeze({ speedMult: 0.96, aggressionMult: 0.96, cooldownMult: 1.05, damageMult: 0.95 }),
+      3: Object.freeze({ speedMult: 1.08, aggressionMult: 1.1, cooldownMult: 0.92, damageMult: 1.05 }),
+      4: Object.freeze({ speedMult: 1.2, aggressionMult: 1.22, cooldownMult: 0.8, damageMult: 1.15 }),
+      5: Object.freeze({ speedMult: 1.32, aggressionMult: 1.34, cooldownMult: 0.7, damageMult: 1.25 })
+    }),
+    MAX_ACTIVE_PROJECTILES: 24
+  });
+
   FrozenExpedition.Config = Object.freeze({
     GAME_CONFIG,
     GAME_STATES,
@@ -269,6 +327,7 @@
     EVENTS,
     LEVEL_MANIFEST,
     LEVEL_THEMES,
-    ARCTIC_PALETTE
+    ARCTIC_PALETTE,
+    ENEMY_CONFIG
   });
 })(window);

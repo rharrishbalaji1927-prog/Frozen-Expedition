@@ -222,6 +222,13 @@
       }
 
       ctx.save();
+      if (player.hitFlashTimer > 0) {
+        const hurtAlpha = Math.min(0.42, player.hitFlashTimer * 1.5);
+        ctx.fillStyle = `rgba(255, 86, 102, ${hurtAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY - 29, 27, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
         ctx.globalAlpha = 0.45;
       }
