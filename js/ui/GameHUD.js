@@ -29,11 +29,18 @@
       this.hudRootEl = document.getElementById('hud-root');
       this.levelNameLabelEl = document.getElementById('level-name-label');
       this.levelTimerEl = document.getElementById('level-timer');
+      this.objectiveHintEl = document.getElementById('objective-hint');
       this.crystalCountEl = document.getElementById('crystal-count');
       this.progressPctEl = document.getElementById('level-progress-percent');
       this.progressBarEl = document.getElementById('level-progress-bar');
       this.progressFillEl = document.getElementById('level-progress-fill');
       this.pauseButtonEl = document.getElementById('pause-button');
+
+      // Level arrival banner (Phase 06 Commit 3)
+      this.levelBannerEl = document.getElementById('level-banner');
+      this.bannerTitleEl = document.getElementById('banner-title');
+      this.bannerSubtitleEl = document.getElementById('banner-subtitle');
+      this._bannerTimer = null;
 
       // Survival meters
       this.healthValueEl = document.getElementById('health-value');
@@ -66,6 +73,8 @@
       this.transitionEyebrowEl = document.getElementById('transition-eyebrow');
       this.transitionTitleEl = document.getElementById('transition-title');
       this.transitionSubtitleEl = document.getElementById('transition-subtitle');
+      this.transitionStatsEl = document.getElementById('transition-stats');
+      this.transitionProgressFillEl = document.getElementById('transition-progress-fill');
 
       // Level complete menu
       this.completeMenuEl = document.getElementById('level-complete-menu');
@@ -73,6 +82,7 @@
       this.completeSummaryEl = document.getElementById('complete-summary');
       this.completeCrystalsEl = document.getElementById('complete-crystals');
       this.completeTimeEl = document.getElementById('complete-time');
+      this.completeSectorsEl = document.getElementById('complete-sectors');
       this.completeRestartBtnEl = document.getElementById('complete-restart-button');
       this.completeTitleBtnEl = document.getElementById('complete-title-button');
 
@@ -147,6 +157,13 @@
         this.updateLevelLabel(info.levelId, info.levelName);
         this.updateCrystals(0, this.gameState.totalCrystals);
         this.updateProgress(0);
+        if (this.gameState.isPlaying() || this.gameState.isTransitioning()) {
+          this.showLevelBanner(info.levelId, info.levelName, info.subtitle);
+        }
+      });
+
+      this.eventBus.on(EVENTS.LEVEL_OBJECTIVE_UPDATED, ({ text }) => {
+        this.updateObjective(text);
       });
 
       this.eventBus.on(EVENTS.LEVEL_TRANSITION_STARTED, (info) => {
@@ -154,8 +171,13 @@
       });
 
       this.eventBus.on(EVENTS.LEVEL_COMPLETED, (summary) => {
-        if (summary && summary.isFinalLevel) {
+        if (!summary) return;
+        if (summary.isFinalLevel) {
           this._populateCompleteSummary(summary);
+        } else if (this.transitionStatsEl) {
+          const secsLeft = Math.max(0, Math.ceil(summary.timeRemaining || 0));
+          this.transitionStatsEl.textContent =
+            `Crystals: ${summary.crystalsCollected} / ${summary.totalCrystals} • Time Left: ${secsLeft}s`;
         }
       });
 
@@ -241,8 +263,58 @@
       }
     }
 
+    updateObjective(text) {
+      if (this.objectiveHintEl && typeof text === 'string') {
+        this.objectiveHintEl.textContent = text;
+      }
+    }
+
+    updateTransitionProgress(ratio) {
+      if (this.transitionProgressFillEl) {
+        const pct = Math.max(0, Math.min(100, Math.round((ratio || 0) * 100)));
+        this.transitionProgressFillEl.style.width = `${pct}%`;
+      }
+    }
+
+    showLevelBanner(levelId, levelName, subtitle) {
+      if (!this.levelBannerEl) return;
+      if (this._bannerTimer) {
+        if (typeof global.clearTimeout === 'function') {
+          global.clearTimeout(this._bannerTimer);
+        }
+        this._bannerTimer = null;
+      }
+      if (this.bannerTitleEl) {
+        this.bannerTitleEl.textContent = `Level ${levelId} • ${levelName}`;
+      }
+      if (this.bannerSubtitleEl) {
+        this.bannerSubtitleEl.textContent = subtitle || '';
+      }
+      this.levelBannerEl.classList.remove('is-hidden');
+      this.levelBannerEl.setAttribute('aria-hidden', 'false');
+
+      this._bannerTimer = global.setTimeout(() => {
+        this.hideLevelBanner();
+      }, 2600);
+    }
+
+    hideLevelBanner() {
+      if (this._bannerTimer) {
+        if (typeof global.clearTimeout === 'function') {
+          global.clearTimeout(this._bannerTimer);
+        }
+        this._bannerTimer = null;
+      }
+      if (this.levelBannerEl) {
+        this.levelBannerEl.classList.add('is-hidden');
+        this.levelBannerEl.setAttribute('aria-hidden', 'true');
+      }
+    }
+
     _populateTransition(info) {
       if (!info) return;
+      this.hideLevelBanner();
+      this.updateTransitionProgress(0);
       if (this.transitionEyebrowEl && info.fromLevel) {
         this.transitionEyebrowEl.textContent = `Level ${info.fromLevel.id} Complete`;
       }
@@ -250,7 +322,7 @@
         this.transitionTitleEl.textContent = `Level ${info.toLevel.id} • ${info.toLevel.name}`;
       }
       if (this.transitionSubtitleEl && info.toLevel) {
-        this.transitionSubtitleEl.textContent = `Entering ${info.toLevel.name}...`;
+        this.transitionSubtitleEl.textContent = info.toLevel.subtitle || `Entering ${info.toLevel.name}...`;
       }
       if (info.fromLevel && info.toLevel) {
         this._announce(`Level ${info.fromLevel.id} complete. Entering Level ${info.toLevel.id}: ${info.toLevel.name}.`);
@@ -334,26 +406,40 @@
     }
 
     _populateCompleteSummary(summary) {
+      this.hideLevelBanner();
       if (this.completeTitleEl) {
         this.completeTitleEl.textContent = 'Expedition Complete!';
       }
       if (this.completeSummaryEl && summary) {
         this.completeSummaryEl.textContent =
-          `You conquered ${summary.levelName} and completed all levels of Frozen Expedition.`;
+          `You conquered ${summary.levelName} and completed all ${summary.totalLevels || 5} sectors of Frozen Expedition!`;
       }
       if (this.completeCrystalsEl && summary) {
-        this.completeCrystalsEl.textContent = `${summary.crystalsCollected} / ${summary.totalCrystals}`;
+        const collected = summary.expeditionCrystals !== undefined
+          ? summary.expeditionCrystals
+          : summary.crystalsCollected;
+        const total = summary.expeditionMaxCrystals !== undefined
+          ? summary.expeditionMaxCrystals
+          : summary.totalCrystals;
+        this.completeCrystalsEl.textContent = `${collected} / ${total}`;
       }
       if (this.completeTimeEl && summary) {
-        this.completeTimeEl.textContent = `${summary.timeSeconds.toFixed(1)}s`;
+        const totalTime = summary.expeditionTime !== undefined
+          ? summary.expeditionTime
+          : summary.timeSeconds;
+        this.completeTimeEl.textContent = `${totalTime.toFixed(1)}s`;
       }
-      this._announce('Expedition complete! All levels cleared.');
+      if (this.completeSectorsEl && summary) {
+        this.completeSectorsEl.textContent = `${summary.levelsCleared || 5} / ${summary.totalLevels || 5}`;
+      }
+      this._announce('Expedition complete! All five Arctic levels cleared.');
       if (this.completeRestartBtnEl) {
         this.completeRestartBtnEl.focus();
       }
     }
 
     _populateGameOverSummary(summary) {
+      this.hideLevelBanner();
       if (this.gameOverReasonEl && summary && summary.reason) {
         this.gameOverReasonEl.textContent = summary.reason;
       }

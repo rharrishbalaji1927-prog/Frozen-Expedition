@@ -100,6 +100,7 @@
     SURVIVAL_UPDATED: 'survival:updated',
     LEVEL_PROGRESS: 'level:progress',
     LEVEL_TIMER_UPDATED: 'level:timerUpdated',
+    LEVEL_OBJECTIVE_UPDATED: 'level:objectiveUpdated',
     LEVEL_COMPLETED: 'level:completed',
     LEVEL_TRANSITION_STARTED: 'level:transitionStarted',
     LEVEL_CHANGED: 'level:changed'
@@ -109,12 +110,115 @@
    * Five-level progression manifest with progressively tighter expedition time limits.
    */
   const LEVEL_MANIFEST = Object.freeze([
-    { id: 1, key: 'frost_outpost', name: 'Frostbite Outpost', timeLimit: 120 },
-    { id: 2, key: 'pine_ridge', name: 'Whispering Pine Ridge', timeLimit: 95 },
-    { id: 3, key: 'glacial_crevasse', name: 'Glacial Crevasse', timeLimit: 80 },
-    { id: 4, key: 'blizzard_pass', name: 'Blizzard Pass', timeLimit: 70 },
-    { id: 5, key: 'polar_summit', name: 'Polar Summit', timeLimit: 60 }
+    {
+      id: 1,
+      key: 'frost_outpost',
+      name: 'Frostbite Outpost',
+      timeLimit: 120,
+      subtitle: 'Polar Dawn • Gentle Foothills',
+      defaultObjective: 'Reach the Frostbite Outpost beacon'
+    },
+    {
+      id: 2,
+      key: 'pine_ridge',
+      name: 'Whispering Pine Ridge',
+      timeLimit: 95,
+      subtitle: 'Boreal Dusk • Slippery Ice & Lifts',
+      defaultObjective: 'Cross the frozen lake and moving lifts to the ridge beacon'
+    },
+    {
+      id: 3,
+      key: 'glacial_crevasse',
+      name: 'Glacial Crevasse',
+      timeLimit: 80,
+      subtitle: 'Sapphire Twilight • Fragile Bridges & Traps',
+      defaultObjective: 'Trigger the upper ice switch to open the crevasse gate'
+    },
+    {
+      id: 4,
+      key: 'blizzard_pass',
+      name: 'Blizzard Pass',
+      timeLimit: 70,
+      subtitle: 'Storm Whiteout • Headwinds & Twin Gates',
+      defaultObjective: 'Activate both gate switches through the blizzard gusts'
+    },
+    {
+      id: 5,
+      key: 'polar_summit',
+      name: 'Polar Summit',
+      timeLimit: 60,
+      subtitle: 'Aurora Peak • Final Ascent',
+      defaultObjective: 'Activate both Summit Switches to unseal the final beacon'
+    }
   ]);
+
+  const LEVEL_THEMES = Object.freeze({
+    1: {
+      skyTop: '#061527',
+      skyMid: '#123354',
+      skyHorizon: '#487ca4',
+      horizonGlow: '#a6dcf5',
+      auroraPrimary: 'rgba(92, 232, 198, 0.20)',
+      auroraSecondary: 'rgba(116, 185, 255, 0.14)',
+      sunCore: '#eef9ff',
+      sunHalo: 'rgba(182, 230, 255, 0.26)',
+      snowScale: 1.0,
+      windScale: 1.0,
+      mistAlpha: 0.28
+    },
+    2: {
+      skyTop: '#061a24',
+      skyMid: '#123d48',
+      skyHorizon: '#417782',
+      horizonGlow: '#9cd6d4',
+      auroraPrimary: 'rgba(84, 245, 178, 0.24)',
+      auroraSecondary: 'rgba(96, 206, 224, 0.15)',
+      sunCore: '#e8fff9',
+      sunHalo: 'rgba(155, 235, 220, 0.24)',
+      snowScale: 1.15,
+      windScale: 1.35,
+      mistAlpha: 0.3
+    },
+    3: {
+      skyTop: '#040e24',
+      skyMid: '#0e2554',
+      skyHorizon: '#37629c',
+      horizonGlow: '#8bc5f2',
+      auroraPrimary: 'rgba(118, 175, 255, 0.24)',
+      auroraSecondary: 'rgba(165, 130, 255, 0.16)',
+      sunCore: '#e8f4ff',
+      sunHalo: 'rgba(148, 200, 255, 0.24)',
+      snowScale: 1.25,
+      windScale: 1.6,
+      mistAlpha: 0.32
+    },
+    4: {
+      skyTop: '#0c1826',
+      skyMid: '#1f3447',
+      skyHorizon: '#536e85',
+      horizonGlow: '#a7c1d1',
+      auroraPrimary: 'rgba(140, 204, 224, 0.12)',
+      auroraSecondary: 'rgba(176, 210, 230, 0.10)',
+      sunCore: '#ddecf5',
+      sunHalo: 'rgba(188, 214, 230, 0.20)',
+      snowScale: 1.55,
+      windScale: 2.25,
+      mistAlpha: 0.42
+    },
+    5: {
+      skyTop: '#060c20',
+      skyMid: '#1b254a',
+      skyHorizon: '#5b4d78',
+      horizonGlow: '#e8b39c',
+      auroraPrimary: 'rgba(110, 248, 200, 0.24)',
+      auroraSecondary: 'rgba(255, 182, 130, 0.16)',
+      sunCore: '#fff3e2',
+      sunHalo: 'rgba(255, 202, 152, 0.30)',
+      snowScale: 1.4,
+      windScale: 1.95,
+      mistAlpha: 0.26
+    }
+  });
 
   const ARCTIC_PALETTE = Object.freeze({
     skyTop: '#061527',
@@ -164,6 +268,7 @@
     ITEM_TYPES,
     EVENTS,
     LEVEL_MANIFEST,
+    LEVEL_THEMES,
     ARCTIC_PALETTE
   });
 })(window);

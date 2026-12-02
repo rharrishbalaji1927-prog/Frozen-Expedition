@@ -20,6 +20,10 @@
       this.currentLevelId = 1;
       this.crystalsCollected = 0;
       this.totalCrystals = 12;
+      this.expeditionCrystals = 0;
+      this.expeditionMaxCrystals = 0;
+      this.expeditionTime = 0;
+      this.levelsCleared = 0;
       this.levelProgress = 0;
       this.levelTimeLimit = 120;
       this.levelTimeRemaining = 120;
@@ -85,12 +89,25 @@
       });
     }
 
-    resetRunState() {
+    recordLevelCompletion(crystalsCollected, totalCrystals, levelSeconds) {
+      this.expeditionCrystals += crystalsCollected || 0;
+      this.expeditionMaxCrystals += totalCrystals || 0;
+      this.expeditionTime += levelSeconds || 0;
+      this.levelsCleared += 1;
+    }
+
+    resetRunState(resetExpedition = true) {
       const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
       this.activeSeconds = 0;
       this.crystalsCollected = 0;
       this.levelProgress = 0;
       this.levelTimeRemaining = this.levelTimeLimit;
+      if (resetExpedition) {
+        this.expeditionCrystals = 0;
+        this.expeditionMaxCrystals = 0;
+        this.expeditionTime = 0;
+        this.levelsCleared = 0;
+      }
       this.gameOverReason = '';
       this.survival.health = SURVIVAL_CONFIG.MAX_HEALTH;
       this.survival.hunger = SURVIVAL_CONFIG.MAX_HUNGER;

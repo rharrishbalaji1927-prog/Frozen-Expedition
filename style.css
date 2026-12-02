@@ -443,6 +443,12 @@ body {
   background: linear-gradient(165deg, rgba(16, 44, 74, 0.92), rgba(7, 21, 38, 0.95));
   box-shadow: 0 24px 64px rgba(2, 8, 18, 0.72);
   text-align: center;
+  transform: translateY(10px) scale(0.96);
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.transition-overlay:not(.is-hidden) .transition-card {
+  transform: translateY(0) scale(1);
 }
 
 .transition-title {
@@ -459,6 +465,103 @@ body {
   margin: 0.65rem 0 0;
   font-size: 0.94rem;
   color: rgba(206, 236, 255, 0.86);
+}
+
+.transition-stats {
+  margin: 0.65rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #98f3ff;
+}
+
+.transition-progress-track {
+  margin: 1rem auto 0;
+  height: 5px;
+  width: min(100%, 16rem);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.transition-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ec6ff 0%, #ffd166 100%);
+}
+
+/* Objective Guidance & Arrival Banner (Phase 06 Commit 3) */
+.hud-objective {
+  margin: 0.2rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: rgba(214, 242, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.level-banner {
+  align-self: center;
+  margin-top: 0.35rem;
+  padding: 0.65rem 1.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 232, 255, 0.42);
+  background: rgba(8, 25, 44, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(2, 10, 20, 0.5);
+  text-align: center;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.level-banner.is-hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.level-banner__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.level-banner__subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--glacier-blue);
+}
+
+/* Final Level 5 Victory Styling */
+.modal-panel--victory {
+  border-color: rgba(255, 214, 110, 0.45);
+  box-shadow:
+    0 24px 68px rgba(2, 8, 18, 0.78),
+    0 0 36px rgba(110, 231, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.victory-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+  color: var(--glacier-blue);
+  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.4));
+}
+
+.complete-stats--victory {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .hud-top-bar {

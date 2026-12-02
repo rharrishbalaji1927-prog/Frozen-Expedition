@@ -195,6 +195,10 @@
         });
       }
 
+      if (this.context && this.context.arcticRenderer) {
+        this.context.arcticRenderer.setLevelTheme(this.levelData.id);
+      }
+
       if (this.context && this.context.gameState) {
         this.context.gameState.currentLevelId = this.levelData.id;
         this.context.gameState.totalCrystals = this.crystals.length;
@@ -208,11 +212,37 @@
           levelIndex: this.activeLevelIndex,
           levelId: this.levelData.id,
           levelName: this.levelData.name,
+          subtitle: this.getCurrentLevelInfo().subtitle || '',
           totalLevels: this.levels.length
+        });
+        this.context.eventBus.emit(EVENTS.LEVEL_OBJECTIVE_UPDATED, {
+          text: this.getObjectiveText()
         });
       }
 
       return true;
+    }
+
+    getObjectiveText() {
+      const meta = this.getCurrentLevelInfo();
+      const totalSwitches = this.switches.length;
+      if (totalSwitches === 0) {
+        return meta.defaultObjective || `Reach the ${meta.name} beacon`;
+      }
+
+      let activeSwitches = 0;
+      for (const sw of this.switches) {
+        if (sw.activated) activeSwitches += 1;
+      }
+      const lockedGates = this.gates.filter((g) => !g.opened).length;
+
+      if (lockedGates === 0) {
+        return `All gates unsealed! Reach the ${meta.name} beacon`;
+      }
+      if (totalSwitches === 1) {
+        return 'Trigger the upper ice switch (0/1) to open the crevasse gate';
+      }
+      return `Activate gate switches (${activeSwitches}/${totalSwitches}) to advance`;
     }
 
     loadNextLevel() {
@@ -293,6 +323,7 @@
         pickups: [
           { type: 'food', x: 320, y: groundY - 26 },
           { type: 'wood', x: 640, y: groundY - 26 },
+          { type: 'food', x: 2168, y: 442 },
           { type: 'medkit', x: 2372, y: 354 },
           { type: 'food', x: 2830, y: groundY - 26 },
           { type: 'wood', x: 3470, y: groundY - 26 }
@@ -410,6 +441,7 @@
           { type: 'wood', x: 690, y: groundY - 26 },
           { type: 'medkit', x: 1910, y: groundY - 26 },
           { type: 'food', x: 2530, y: groundY - 26 },
+          { type: 'food', x: 2658, y: 446 },
           { type: 'wood', x: 2838, y: 368 },
           { type: 'medkit', x: 3440, y: groundY - 26 }
         ],
@@ -915,6 +947,9 @@
       ) {
         this.endpointReached = true;
         gameState.levelProgress = 1;
+        const levelCrystals = this.getCollectedCrystals();
+        const levelTotalCrystals = this.crystals.length;
+        gameState.recordLevelCompletion(levelCrystals, levelTotalCrystals, gameState.activeSeconds);
 
         const hasNext = this.hasNextLevel();
         const nextLevel = this.getNextLevelInfo();
@@ -931,9 +966,15 @@
             isFinalLevel: !hasNext,
             nextLevelId: nextLevel ? nextLevel.id : null,
             nextLevelName: nextLevel ? nextLevel.name : null,
-            crystalsCollected: this.getCollectedCrystals(),
-            totalCrystals: this.crystals.length,
-            timeSeconds: gameState.activeSeconds
+            crystalsCollected: levelCrystals,
+            totalCrystals: levelTotalCrystals,
+            timeSeconds: gameState.activeSeconds,
+            timeRemaining: gameState.levelTimeRemaining,
+            expeditionCrystals: gameState.expeditionCrystals,
+            expeditionMaxCrystals: gameState.expeditionMaxCrystals,
+            expeditionTime: gameState.expeditionTime,
+            levelsCleared: gameState.levelsCleared,
+            totalLevels: this.levels.length
           });
         }
 
@@ -1117,9 +1158,11 @@
     }
 
     _updateSwitchesAndGates(player) {
+      let changed = false;
       for (const sw of this.switches) {
         if (!sw.activated && this._aabbOverlap(player, sw)) {
           sw.activated = true;
+          changed = true;
           this._spawnSparkles(sw.x + sw.width * 0.5, sw.y, 'rgba(110, 245, 210,');
         }
       }
@@ -1133,8 +1176,15 @@
         if (allActive) {
           gate.opened = true;
           gate.disabled = true;
+          changed = true;
           this._spawnSparkles(gate.x + gate.width * 0.5, gate.baseY + gate.height - 40, 'rgba(130, 245, 255,');
         }
+      }
+
+      if (changed && this.context && this.context.eventBus) {
+        this.context.eventBus.emit(FrozenExpedition.Config.EVENTS.LEVEL_OBJECTIVE_UPDATED, {
+          text: this.getObjectiveText()
+        });
       }
     }
 
@@ -1788,11 +1838,23 @@
     _renderSwitches(ctx, viewLeft, viewRight) {
       for (const sw of this.switches) {
         if (!this._isVisible(sw.x, sw.width, viewLeft, viewRight, 60)) continue;
+        const cx = sw.x + sw.width * 0.5;
         ctx.fillStyle = '#334e68';
         ctx.fillRect(sw.x, sw.y + 8, sw.width, 8);
 
         ctx.fillStyle = sw.activated ? '#4ef2b8' : '#ff7b54';
         ctx.fillRect(sw.x + 5, sw.y + (sw.activated ? 5 : 2), sw.width - 10, sw.activated ? 4 : 7);
+
+        // Pulsing beacon crystal above switch so players spot it cleanly
+        const bob = Math.sin(this.animTime * 4) * 3;
+        ctx.fillStyle = sw.activated ? 'rgba(78, 242, 184, 0.85)' : 'rgba(255, 166, 102, 0.9)';
+        ctx.beginPath();
+        ctx.moveTo(cx, sw.y - 22 + bob);
+        ctx.lineTo(cx + 6, sw.y - 14 + bob);
+        ctx.lineTo(cx, sw.y - 6 + bob);
+        ctx.lineTo(cx - 6, sw.y - 14 + bob);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
@@ -1811,11 +1873,17 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(gate.x + 2, gate.y + 2, gate.width - 4, gate.height - 4);
 
-        // Glowing lock rune
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath();
-        ctx.arc(gate.x + gate.width * 0.5, gate.y + gate.height - 80, 6, 0, Math.PI * 2);
-        ctx.fill();
+        // Lock rune nodes showing required switch states
+        const reqs = gate.requiresSwitches || [];
+        const cx = gate.x + gate.width * 0.5;
+        for (let i = 0; i < reqs.length; i += 1) {
+          const sw = this.switches.find((item) => item.id === reqs[i]);
+          const active = Boolean(sw && sw.activated);
+          ctx.fillStyle = active ? '#4ef2b8' : '#ffd166';
+          ctx.beginPath();
+          ctx.arc(cx, gate.y + gate.height - 72 - i * 22, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 

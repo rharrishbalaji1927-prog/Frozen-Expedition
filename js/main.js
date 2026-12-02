@@ -54,7 +54,7 @@
 
     function resetRun(resetToFirstLevel = false) {
       clearTransition();
-      gameState.resetRunState();
+      gameState.resetRunState(resetToFirstLevel);
       if (resetToFirstLevel) {
         levelSystem.activeLevelIndex = 0;
       }
@@ -64,7 +64,9 @@
       camera.updateViewport(viewport);
       camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
       const currentLevel = levelSystem.getCurrentLevelInfo();
+      arcticRenderer.setLevelTheme(currentLevel.id);
       gameHUD.updateLevelLabel(currentLevel.id, currentLevel.name);
+      gameHUD.updateObjective(levelSystem.getObjectiveText());
       gameHUD.updateCrystals(0, levelSystem.getTotalCrystals());
       gameHUD.updateProgress(0);
       gameHUD.updateTimer(gameState.levelTimeRemaining);
@@ -75,17 +77,23 @@
     function restartLevel() {
       resetRun(false);
       gameState.setStatus(GAME_STATES.PLAYING);
+      const info = levelSystem.getCurrentLevelInfo();
+      gameHUD.showLevelBanner(info.id, info.name, info.subtitle);
       eventBus.emit(EVENTS.GAME_RESTARTED);
     }
 
     function restartExpedition() {
       resetRun(true);
       gameState.setStatus(GAME_STATES.PLAYING);
+      const info = levelSystem.getCurrentLevelInfo();
+      gameHUD.showLevelBanner(info.id, info.name, info.subtitle);
       eventBus.emit(EVENTS.GAME_RESTARTED);
     }
 
     function returnToTitle() {
       resetRun(true);
+      gameHUD.hideLevelBanner();
+      arcticRenderer.setLevelTheme(1);
       gameState.setStatus(GAME_STATES.START_SCREEN);
       eventBus.emit(EVENTS.RETURN_TO_TITLE);
       startScreenUI.focusPlayButton();
@@ -103,6 +111,8 @@
     // Reset world when Play is clicked from Start Screen
     eventBus.on(EVENTS.GAME_STARTED, () => {
       resetRun(true);
+      const info = levelSystem.getCurrentLevelInfo();
+      gameHUD.showLevelBanner(info.id, info.name, info.subtitle);
     });
 
     // Begin smooth level transition when a non-final level is completed
@@ -124,8 +134,13 @@
       if (!transitionState.active) return;
 
       transitionState.timer += dt;
+      const totalDuration =
+        TRANSITION_CONFIG.FADE_OUT_SECONDS +
+        TRANSITION_CONFIG.HOLD_SECONDS +
+        TRANSITION_CONFIG.FADE_IN_SECONDS;
 
       if (transitionState.phase === 'fade_out') {
+        gameHUD.updateTransitionProgress(transitionState.timer / Math.max(0.01, totalDuration));
         transitionState.alpha = Math.min(
           1,
           transitionState.timer / Math.max(0.01, TRANSITION_CONFIG.FADE_OUT_SECONDS)
@@ -146,19 +161,29 @@
           }
         }
       } else if (transitionState.phase === 'hold') {
+        gameHUD.updateTransitionProgress(
+          (TRANSITION_CONFIG.FADE_OUT_SECONDS + transitionState.timer) / Math.max(0.01, totalDuration)
+        );
         transitionState.alpha = 1;
         if (transitionState.timer >= TRANSITION_CONFIG.HOLD_SECONDS) {
           transitionState.phase = 'fade_in';
           transitionState.timer = 0;
         }
       } else if (transitionState.phase === 'fade_in') {
+        gameHUD.updateTransitionProgress(
+          (TRANSITION_CONFIG.FADE_OUT_SECONDS + TRANSITION_CONFIG.HOLD_SECONDS + transitionState.timer) /
+            Math.max(0.01, totalDuration)
+        );
         transitionState.alpha = Math.max(
           0,
           1 - transitionState.timer / Math.max(0.01, TRANSITION_CONFIG.FADE_IN_SECONDS)
         );
         if (transitionState.timer >= TRANSITION_CONFIG.FADE_IN_SECONDS) {
           clearTransition();
+          gameHUD.updateTransitionProgress(1);
           gameState.setStatus(GAME_STATES.PLAYING);
+          const info = levelSystem.getCurrentLevelInfo();
+          gameHUD.showLevelBanner(info.id, info.name, info.subtitle);
         }
       }
     }

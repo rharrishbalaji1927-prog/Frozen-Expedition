@@ -20,7 +20,18 @@
       this.windStreaks = this._createWindStreaks(10);
       this.trees = this._createTreeLayout();
       this.parallaxPines = this._createParallaxPines();
+      this.activeThemeId = 1;
       this.motionScale = this._detectReducedMotion() ? 0.18 : 1;
+    }
+
+    setLevelTheme(levelId) {
+      const { LEVEL_THEMES } = FrozenExpedition.Config;
+      this.activeThemeId = LEVEL_THEMES && LEVEL_THEMES[levelId] ? levelId : 1;
+    }
+
+    _getTheme() {
+      const { LEVEL_THEMES } = FrozenExpedition.Config;
+      return (LEVEL_THEMES && LEVEL_THEMES[this.activeThemeId]) || FrozenExpedition.Config.ARCTIC_PALETTE;
     }
 
     _detectReducedMotion() {
@@ -158,18 +169,21 @@
     }
 
     update(dt) {
+      const theme = this._getTheme();
       const step = dt * this.motionScale;
+      const snowMult = theme.snowScale || 1;
+      const windMult = theme.windScale || 1;
 
       for (const cloud of this.clouds) {
-        cloud.xNorm += cloud.speed * step;
+        cloud.xNorm += cloud.speed * step * windMult;
         if (cloud.xNorm > 1.2) {
           cloud.xNorm = -0.25;
         }
       }
 
       for (const flake of this.snowflakes) {
-        flake.yNorm += flake.speedY * step;
-        flake.xNorm += flake.driftX * step;
+        flake.yNorm += flake.speedY * step * snowMult;
+        flake.xNorm += flake.driftX * step * windMult;
         if (flake.yNorm > 1.04) {
           flake.yNorm = -0.04;
         }
@@ -179,14 +193,14 @@
       }
 
       for (const wisp of this.spindrift) {
-        wisp.xNorm += wisp.speed * step;
+        wisp.xNorm += wisp.speed * step * windMult;
         if (wisp.xNorm > 1.2) {
           wisp.xNorm = -0.25;
         }
       }
 
       for (const streak of this.windStreaks) {
-        streak.xNorm += streak.speed * step;
+        streak.xNorm += streak.speed * step * windMult;
         if (streak.xNorm > 1.25) {
           streak.xNorm = -0.25;
         }
@@ -258,12 +272,12 @@
     }
 
     _drawSky(ctx, width, height, horizonY) {
-      const P = FrozenExpedition.Config.ARCTIC_PALETTE;
+      const theme = this._getTheme();
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY * 1.05);
-      skyGrad.addColorStop(0, P.skyTop);
-      skyGrad.addColorStop(0.5, P.skyMid);
-      skyGrad.addColorStop(0.84, P.skyHorizon);
-      skyGrad.addColorStop(1, P.horizonGlow);
+      skyGrad.addColorStop(0, theme.skyTop);
+      skyGrad.addColorStop(0.5, theme.skyMid);
+      skyGrad.addColorStop(0.84, theme.skyHorizon);
+      skyGrad.addColorStop(1, theme.horizonGlow);
 
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, width, height);
@@ -282,6 +296,7 @@
     }
 
     _drawAurora(ctx, width, height, elapsed, cameraX) {
+      const theme = this._getTheme();
       const parallaxShift = cameraX * 0.03;
       const ribbons = [
         {
@@ -289,7 +304,7 @@
           amp: height * 0.036,
           thickness: height * 0.15,
           colorTop: 'rgba(84, 240, 200, 0)',
-          colorMid: 'rgba(92, 232, 198, 0.20)',
+          colorMid: theme.auroraPrimary || 'rgba(92, 232, 198, 0.20)',
           colorBottom: 'rgba(116, 185, 255, 0)',
           speed: 0.35,
           phase: 0.3
@@ -299,7 +314,7 @@
           amp: height * 0.028,
           thickness: height * 0.11,
           colorTop: 'rgba(130, 210, 255, 0)',
-          colorMid: 'rgba(130, 210, 255, 0.14)',
+          colorMid: theme.auroraSecondary || 'rgba(130, 210, 255, 0.14)',
           colorBottom: 'rgba(92, 232, 198, 0)',
           speed: 0.24,
           phase: 2.1
@@ -351,7 +366,7 @@
     }
 
     _drawPolarSun(ctx, width, horizonY, cameraX) {
-      const P = FrozenExpedition.Config.ARCTIC_PALETTE;
+      const theme = this._getTheme();
       const sunX = width * 0.72 - cameraX * 0.025;
       const sunY = horizonY * 0.56;
       const haloRadius = Math.max(width, horizonY) * 0.27;
@@ -381,7 +396,7 @@
 
       const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, haloRadius);
       halo.addColorStop(0, 'rgba(242, 251, 255, 0.62)');
-      halo.addColorStop(0.28, P.sunHalo);
+      halo.addColorStop(0.28, theme.sunHalo);
       halo.addColorStop(1, 'rgba(166, 220, 245, 0)');
 
       ctx.fillStyle = halo;
@@ -390,7 +405,7 @@
       ctx.fill();
 
       const discRadius = Math.max(18, Math.min(width, horizonY) * 0.045);
-      ctx.fillStyle = P.sunCore;
+      ctx.fillStyle = theme.sunCore;
       ctx.beginPath();
       ctx.arc(sunX, sunY, discRadius, 0, Math.PI * 2);
       ctx.fill();
@@ -814,12 +829,13 @@
     }
 
     _drawWindStreaks(ctx, width, height, elapsed) {
+      const windAlphaBoost = Math.min(2, (this._getTheme().windScale || 1));
       ctx.save();
       ctx.lineCap = 'round';
       for (const streak of this.windStreaks) {
         const x = streak.xNorm * width;
         const y = streak.yRatio * height + Math.sin(elapsed * 1.4 + streak.phase) * 8;
-        ctx.strokeStyle = `rgba(222, 245, 255, ${streak.alpha.toFixed(3)})`;
+        ctx.strokeStyle = `rgba(222, 245, 255, ${(streak.alpha * windAlphaBoost).toFixed(3)})`;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(x, y);

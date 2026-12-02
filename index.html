@@ -107,6 +107,7 @@
           >
             <div class="progress-fill" id="level-progress-fill"></div>
           </div>
+          <p id="objective-hint" class="hud-objective">Reach the Frostbite Outpost beacon</p>
         </div>
 
         <!-- Pause Trigger -->
@@ -239,6 +240,12 @@
         </section>
       </div>
 
+      <!-- Brief Level Arrival Toast (Phase 06) -->
+      <div id="level-banner" class="level-banner is-hidden" aria-hidden="true">
+        <p id="banner-title" class="level-banner__title">Level 1 &bull; Frostbite Outpost</p>
+        <p id="banner-subtitle" class="level-banner__subtitle">Polar Dawn &bull; Gentle Foothills</p>
+      </div>
+
       <!-- Control Instructions Pill -->
       <div class="controls-bar" aria-label="Player controls">
         <span class="control-item"><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> Move</span>
@@ -301,10 +308,14 @@
         <p id="transition-eyebrow" class="modal-eyebrow">Sector Cleared</p>
         <h2 id="transition-title" class="transition-title">Whispering Pine Ridge</h2>
         <p id="transition-subtitle" class="transition-subtitle">Advancing to next Arctic sector&hellip;</p>
+        <p id="transition-stats" class="transition-stats"></p>
+        <div class="transition-progress-track" aria-hidden="true">
+          <div id="transition-progress-fill" class="transition-progress-fill"></div>
+        </div>
       </div>
     </section>
 
-    <!-- Level Complete Overlay -->
+    <!-- Level Complete / Final Victory Overlay -->
     <section
       id="level-complete-menu"
       class="modal-overlay is-hidden"
@@ -313,21 +324,31 @@
       aria-labelledby="complete-title"
       inert
     >
-      <div class="modal-panel">
+      <div class="modal-panel modal-panel--victory">
+        <div id="complete-crest" class="victory-crest" aria-hidden="true">
+          <svg viewBox="0 0 64 48" width="60" height="44" fill="none">
+            <path d="M6 40L22 14L32 28L44 8L58 40H6Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <polygon points="32,2 35,9 42,9 36.5,13.5 38.5,20 32,16 25.5,20 27.5,13.5 22,9 29,9" fill="#ffd166" />
+          </svg>
+        </div>
         <p id="complete-eyebrow" class="modal-eyebrow">Final Summit Reached</p>
         <h2 id="complete-title" class="modal-title">Expedition Complete!</h2>
         <p id="complete-summary" class="modal-subtitle">
           You conquered all five Arctic sectors and reached the Polar Summit beacon.
         </p>
 
-        <div class="complete-stats">
+        <div class="complete-stats complete-stats--victory">
           <div class="stat-box">
-            <span class="stat-label">Crystals</span>
-            <span id="complete-crystals" class="stat-value">0 / 12</span>
+            <span class="stat-label">Total Crystals</span>
+            <span id="complete-crystals" class="stat-value">0 / 60</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Time</span>
+            <span class="stat-label">Total Time</span>
             <span id="complete-time" class="stat-value">0.0s</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Sectors</span>
+            <span id="complete-sectors" class="stat-value">5 / 5</span>
           </div>
         </div>
 
