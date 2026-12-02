@@ -261,8 +261,15 @@
         ctx.arc(centerX, bottomY - 29, 27, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
-        ctx.globalAlpha = 0.45;
+      if (player.invulnTimer > 0) {
+        ctx.strokeStyle = 'rgba(255, 198, 178, 0.38)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY - 29, 25, 0, Math.PI * 2);
+        ctx.stroke();
+        if (Math.floor(player.invulnTimer * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
       }
       ctx.translate(centerX, bottomY + anim.bodyBob);
       ctx.scale(facing * Math.abs(anim.facingVisual) * anim.scaleX, anim.scaleY);

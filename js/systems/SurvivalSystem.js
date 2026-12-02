@@ -10,11 +10,14 @@
 
   class SurvivalSystem {
     constructor() {
-      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const { SURVIVAL_CONFIG, PLAYER_CONFIG } = FrozenExpedition.Config;
+      const maxHp =
+        (PLAYER_CONFIG && PLAYER_CONFIG.MAX_HEALTH) || SURVIVAL_CONFIG.MAX_HEALTH || 100;
       this.name = 'SurvivalSystem';
       this.implemented = true;
       this.context = null;
-      this.health = SURVIVAL_CONFIG.MAX_HEALTH;
+      this.maxHealth = maxHp;
+      this.health = maxHp;
       this.hunger = SURVIVAL_CONFIG.MAX_HUNGER;
       this.warmth = SURVIVAL_CONFIG.MAX_WARMTH;
       this.isDead = false;
@@ -32,7 +35,7 @@
         health: this.health,
         hunger: this.hunger,
         warmth: this.warmth,
-        maxHealth: SURVIVAL_CONFIG.MAX_HEALTH,
+        maxHealth: this.maxHealth,
         maxHunger: SURVIVAL_CONFIG.MAX_HUNGER,
         maxWarmth: SURVIVAL_CONFIG.MAX_WARMTH,
         isDead: this.isDead,
@@ -92,10 +95,14 @@
         this.lastDamageCause = cause;
       }
 
+      const diedNow = this.health <= 0 && !this.isDead;
+      if (diedNow) {
+        this.isDead = true;
+      }
+
       this._syncAndEmit();
 
-      if (this.health <= 0 && !this.isDead) {
-        this.isDead = true;
+      if (diedNow) {
         const gameState = this.context ? this.context.gameState : null;
         const reason = this.lastDamageCause || 'Your health reached zero in the Arctic.';
 
@@ -120,11 +127,10 @@
     }
 
     restoreHealth(amount) {
-      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
-      if (this.isDead || amount <= 0 || this.health >= SURVIVAL_CONFIG.MAX_HEALTH) {
+      if (this.isDead || amount <= 0 || this.health >= this.maxHealth) {
         return false;
       }
-      this.health = Math.min(SURVIVAL_CONFIG.MAX_HEALTH, this.health + amount);
+      this.health = Math.min(this.maxHealth, this.health + amount);
       this._syncAndEmit();
       return true;
     }
@@ -162,14 +168,25 @@
           warmth: this.warmth
         };
       }
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      if (playerSystem && playerSystem.player) {
+        playerSystem.player.health = this.health;
+        playerSystem.player.maxHealth = this.maxHealth;
+        playerSystem.player.isDead = this.isDead;
+      }
       if (this.context && this.context.eventBus) {
         this.context.eventBus.emit(FrozenExpedition.Config.EVENTS.SURVIVAL_UPDATED, stats);
       }
     }
 
     reset() {
-      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
-      this.health = SURVIVAL_CONFIG.MAX_HEALTH;
+      const { SURVIVAL_CONFIG, PLAYER_CONFIG } = FrozenExpedition.Config;
+      this.maxHealth =
+        (PLAYER_CONFIG && PLAYER_CONFIG.MAX_HEALTH) || SURVIVAL_CONFIG.MAX_HEALTH || 100;
+      this.health = this.maxHealth;
       this.hunger = SURVIVAL_CONFIG.MAX_HUNGER;
       this.warmth = SURVIVAL_CONFIG.MAX_WARMTH;
       this.isDead = false;

@@ -40,6 +40,9 @@
         coyoteTimer: 0,
         invulnTimer: 0,
         hitFlashTimer: 0,
+        maxHealth: PLAYER_CONFIG.MAX_HEALTH || 100,
+        health: PLAYER_CONFIG.MAX_HEALTH || 100,
+        isDead: false,
         windForceX: 0,
         inWindZone: false,
         state: 'idle',
@@ -85,6 +88,16 @@
       this.player.stepDustTimer = 0;
       this.player.anim = this.renderer.createAnimState(1);
 
+      const survivalSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('SurvivalSystem')
+          : null;
+      this.player.maxHealth = survivalSystem
+        ? survivalSystem.maxHealth
+        : PLAYER_CONFIG.MAX_HEALTH || 100;
+      this.player.health = survivalSystem ? survivalSystem.health : this.player.maxHealth;
+      this.player.isDead = survivalSystem ? survivalSystem.isDead : false;
+
       const collisionSystem =
         this.context && this.context.systemRegistry
           ? this.context.systemRegistry.get('CollisionSystem')
@@ -111,13 +124,22 @@
     }
 
     update(dt, gameState) {
+      if (!gameState || !gameState.isPlaying()) return;
       const { PLAYER_CONFIG, GAME_CONFIG, CAMERA_CONFIG, EVENTS } = FrozenExpedition.Config;
+      const p = this.player;
+      p.animTime += dt;
+      this._updateParticles(dt);
+
+      if (p.isDead || gameState.isGameOver()) {
+        p.vx = 0;
+        p.vy = 0;
+        return;
+      }
+
       const input = this.context.inputManager;
       const collisionSystem = this.context.systemRegistry.get('CollisionSystem');
       const levelSystem = this.context.systemRegistry.get('LevelSystem');
 
-      const p = this.player;
-      p.animTime += dt;
       p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       const preImpactVy = p.vy;
@@ -282,19 +304,21 @@
 
       // 5. Safety respawn + cold-shock damage if player falls into a gap below level floor
       if (p.y > GAME_CONFIG.VIRTUAL_HEIGHT + CAMERA_CONFIG.FALL_RESPAWN_MARGIN) {
-        const safePoint = levelSystem ? levelSystem.getSpawnPoint() : this.spawnPoint;
-        this.spawnAt(safePoint.x, safePoint.y);
-        if (this.context.camera && levelSystem) {
-          this.context.camera.follow(p, dt, levelSystem.getLevelWidth(), true);
-        }
-        const survivalSystem = this.context.systemRegistry
-          ? this.context.systemRegistry.get('SurvivalSystem')
-          : null;
-        if (survivalSystem) {
-          survivalSystem.applyDamage(
-            FrozenExpedition.Config.SURVIVAL_CONFIG.CHASM_FALL_DAMAGE,
-            'Fell into a glacial chasm.'
-          );
+        this.hitHazard(
+          FrozenExpedition.Config.SURVIVAL_CONFIG.CHASM_FALL_DAMAGE,
+          'Fell into a glacial chasm.',
+          0,
+          0,
+          { ignoreInvuln: true }
+        );
+        if (!p.isDead) {
+          const safePoint = levelSystem ? levelSystem.getSpawnPoint() : this.spawnPoint;
+          this.spawnAt(safePoint.x, safePoint.y);
+          p.invulnTimer = PLAYER_CONFIG.HAZARD_INVULN_SECONDS;
+          p.hitFlashTimer = PLAYER_CONFIG.HIT_FLASH_SECONDS || 0.26;
+          if (this.context.camera && levelSystem) {
+            this.context.camera.follow(p, dt, levelSystem.getLevelWidth(), true);
+          }
         }
       }
 
@@ -334,8 +358,6 @@
         impactSpeed: preImpactVy
       });
 
-      this._updateParticles(dt);
-
       if (prevState !== p.state && this.context.eventBus) {
         this.context.eventBus.emit(EVENTS.PLAYER_STATE_CHANGED, {
           previous: prevState,
@@ -356,22 +378,47 @@
     }
 
     /**
-     * Apply hazard damage with brief invulnerability grace and optional knockback.
+     * Returns true while temporary post-damage invulnerability is active.
+     * @returns {boolean}
+     */
+    isInvulnerable() {
+      return this.player.invulnTimer > 0;
+    }
+
+    /**
+     * Returns true if the player is still alive.
+     * @returns {boolean}
+     */
+    isAlive() {
+      return !this.player.isDead;
+    }
+
+    /**
+     * Apply hazard damage with temporary invulnerability, knockback, death guard, and visual feedback.
      * @param {number} damage
      * @param {string} cause
      * @param {number} [knockbackVx=0]
      * @param {number} [knockbackVy=-260]
+     * @param {{ ignoreInvuln?: boolean }} [options]
      * @returns {boolean}
      */
-    hitHazard(damage, cause, knockbackVx = 0, knockbackVy = -260) {
+    hitHazard(damage, cause, knockbackVx = 0, knockbackVy = -260, options = {}) {
       const p = this.player;
-      if (p.invulnTimer > 0 || damage <= 0) {
+      const survivalSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('SurvivalSystem')
+          : null;
+
+      if (p.isDead || (survivalSystem && survivalSystem.isDead) || damage <= 0) {
+        return false;
+      }
+      if (!options.ignoreInvuln && p.invulnTimer > 0) {
         return false;
       }
 
       const { PLAYER_CONFIG, EVENTS } = FrozenExpedition.Config;
       p.invulnTimer = PLAYER_CONFIG.HAZARD_INVULN_SECONDS;
-      p.hitFlashTimer = 0.24;
+      p.hitFlashTimer = PLAYER_CONFIG.HIT_FLASH_SECONDS || 0.26;
       if (knockbackVx) {
         p.vx = knockbackVx;
       }
@@ -386,10 +433,6 @@
         this.context.camera.triggerShake(Math.min(10, 5 + damage * 0.16), 0.22);
       }
 
-      const survivalSystem =
-        this.context && this.context.systemRegistry
-          ? this.context.systemRegistry.get('SurvivalSystem')
-          : null;
       if (survivalSystem) {
         survivalSystem.applyDamage(damage, cause);
       }
@@ -397,10 +440,27 @@
         this.context.eventBus.emit(EVENTS.PLAYER_DAMAGED, {
           damage,
           cause,
+          health: p.health,
+          maxHealth: p.maxHealth,
+          isDead: p.isDead,
           invulnSeconds: PLAYER_CONFIG.HAZARD_INVULN_SECONDS
         });
       }
       return true;
+    }
+
+    /**
+     * Convenience wrapper for enemy/combat damage using default knockback when omitted.
+     */
+    takeDamage(amount, cause, knockbackVx, knockbackVy) {
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      const kbVx =
+        knockbackVx !== undefined
+          ? knockbackVx
+          : -this.player.facing * (PLAYER_CONFIG.DAMAGE_KNOCKBACK_VX || 210);
+      const kbVy =
+        knockbackVy !== undefined ? knockbackVy : PLAYER_CONFIG.DAMAGE_KNOCKBACK_VY || -260;
+      return this.hitHazard(amount, cause, kbVx, kbVy);
     }
 
     render(ctx, _viewport) {
