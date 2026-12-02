@@ -37,6 +37,7 @@
         jumpsRemaining: PLAYER_CONFIG.MAX_JUMPS || 2,
         jumpCount: 0,
         jumpBufferTimer: 0,
+        coyoteTimer: 0,
         invulnTimer: 0,
         hitFlashTimer: 0,
         windForceX: 0,
@@ -73,6 +74,7 @@
       this.player.jumpsRemaining = this.player.maxJumps;
       this.player.jumpCount = 0;
       this.player.jumpBufferTimer = 0;
+      this.player.coyoteTimer = 0;
       this.player.invulnTimer = 0;
       this.player.hitFlashTimer = 0;
       this.player.windForceX = 0;
@@ -89,10 +91,23 @@
           : null;
       if (collisionSystem && typeof collisionSystem.probeGrounded === 'function') {
         collisionSystem.probeGrounded(this.player);
-        if (!this.player.isGrounded) {
+        if (this.player.isGrounded) {
+          this.player.coyoteTimer = PLAYER_CONFIG.COYOTE_TIME_SECONDS || 0.12;
+        } else {
           this.player.jumpsRemaining = Math.max(0, this.player.maxJumps - 1);
         }
       }
+    }
+
+    /**
+     * Clear transient jump timers cleanly when changing levels or reloading state.
+     */
+    resetJumpTimers() {
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      this.player.jumpBufferTimer = 0;
+      this.player.coyoteTimer = this.player.isGrounded
+        ? PLAYER_CONFIG.COYOTE_TIME_SECONDS || 0.12
+        : 0;
     }
 
     update(dt, gameState) {
@@ -122,9 +137,14 @@
         }
       }
 
-      // Refresh current ground surface (handles snow/ice seams cleanly while already grounded)
+      // Refresh current ground surface (handles snow/ice seams & ledge departures cleanly)
       if (p.isGrounded && collisionSystem && typeof collisionSystem.probeGrounded === 'function') {
         collisionSystem.probeGrounded(p);
+      }
+      if (p.isGrounded) {
+        p.coyoteTimer = PLAYER_CONFIG.COYOTE_TIME_SECONDS || 0.12;
+      } else {
+        p.coyoteTimer = Math.max(0, (p.coyoteTimer || 0) - dt);
       }
 
       // 1. Horizontal input with responsive air steering & preserved snow/ice ground physics
@@ -159,27 +179,41 @@
         p.windForceX = 0;
       }
 
-      // 2. Ground jump, configurable double-jump, jump buffering & variable jump height
+      // 2. Ground jump, coyote jump (counts as first jump), double-jump, jump buffer & cut
       p.maxJumps = PLAYER_CONFIG.MAX_JUMPS || 2;
       if (!p.isGrounded && p.jumpCount === 0) {
-        // Walking off a ledge consumes the ground jump so player retains only midair jump(s)
+        // Walking off a ledge retains 1 midair jump (plus coyote first-jump window if still active)
         p.jumpsRemaining = Math.min(p.jumpsRemaining, Math.max(0, p.maxJumps - 1));
       }
 
       p.jumpBufferTimer = Math.max(0, (p.jumpBufferTimer || 0) - dt);
       const jumpPressed = Boolean(input && input.justPressed('jump'));
+      const canCoyoteJump = !p.isGrounded && p.coyoteTimer > 0 && p.jumpCount === 0;
+      const wantsFirstJump = p.isGrounded
+        ? jumpPressed || p.jumpBufferTimer > 0
+        : jumpPressed && canCoyoteJump;
 
       let justJumped = false;
       let justDoubleJumped = false;
-      if (p.isGrounded && (jumpPressed || p.jumpBufferTimer > 0) && p.maxJumps > 0) {
+      let justCoyoteJumped = false;
+      if (wantsFirstJump && p.maxJumps > 0) {
+        const wasCoyote = !p.isGrounded;
         p.vy = PLAYER_CONFIG.JUMP_VELOCITY;
         p.isGrounded = false;
         p.groundCollider = null;
         p.jumpCount = 1;
         p.jumpsRemaining = Math.max(0, p.maxJumps - 1);
         p.jumpBufferTimer = 0;
+        p.coyoteTimer = 0;
         justJumped = true;
-        this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 7, 1);
+        justCoyoteJumped = wasCoyote;
+        this._spawnSnowBurst(
+          p.x + p.width * 0.5 - (wasCoyote ? p.facing * 6 : 0),
+          p.y + p.height,
+          wasCoyote ? 6 : 7,
+          wasCoyote ? 0.92 : 1,
+          wasCoyote ? 'rgba(205, 244, 255,' : 'rgba(235, 248, 255,'
+        );
       } else if (!p.isGrounded && jumpPressed) {
         if (p.jumpsRemaining > 0) {
           p.vy = PLAYER_CONFIG.DOUBLE_JUMP_VELOCITY || PLAYER_CONFIG.JUMP_VELOCITY;
@@ -234,6 +268,7 @@
       if (p.isGrounded) {
         p.jumpsRemaining = p.maxJumps;
         p.jumpCount = 0;
+        p.coyoteTimer = PLAYER_CONFIG.COYOTE_TIME_SECONDS || 0.12;
       }
 
       if (result.landed) {
@@ -294,6 +329,7 @@
       this.renderer.updateAnim(p, dt, {
         justJumped,
         justDoubleJumped,
+        justCoyoteJumped,
         justLanded: result.landed,
         impactSpeed: preImpactVy
       });
@@ -342,6 +378,8 @@
       if (knockbackVy) {
         p.vy = knockbackVy;
         p.isGrounded = false;
+        p.coyoteTimer = 0;
+        p.jumpBufferTimer = 0;
       }
       this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height * 0.6, 10, 1.2);
       if (this.context && this.context.camera && typeof this.context.camera.triggerShake === 'function') {

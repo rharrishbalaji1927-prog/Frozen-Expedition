@@ -207,6 +207,14 @@
         enemySystem.loadForLevel(this.levelData);
       }
 
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      if (playerSystem && typeof playerSystem.resetJumpTimers === 'function') {
+        playerSystem.resetJumpTimers();
+      }
+
       if (this.context && this.context.gameState) {
         this.context.gameState.currentLevelId = this.levelData.id;
         this.context.gameState.totalCrystals = this.crystals.length;

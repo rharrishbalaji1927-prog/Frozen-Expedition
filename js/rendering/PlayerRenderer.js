@@ -140,7 +140,7 @@
         tScaleY = 1 + fallRatio * 0.05;
       }
 
-      // Squash & stretch impulses on first jump, double-jump boost, and landing
+      // Squash & stretch impulses on first jump, coyote jump, double-jump boost, and landing
       if (events.justDoubleJumped) {
         anim.doubleJumpPulse = 0.34;
         anim.scaleX = 0.82;
@@ -148,6 +148,11 @@
         anim.bodyTilt += 0.14;
         anim.backpackBob = Math.min(4.8, anim.backpackBob + 3.2);
         anim.scarfVelY += 110;
+      } else if (events.justCoyoteJumped) {
+        anim.scaleX = 0.85;
+        anim.scaleY = 1.16;
+        anim.bodyTilt += 0.08;
+        anim.scarfVelY += 45;
       } else if (events.justJumped) {
         anim.scaleX = 0.86;
         anim.scaleY = 1.15;
