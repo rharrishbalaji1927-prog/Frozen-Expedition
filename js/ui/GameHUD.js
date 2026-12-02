@@ -18,11 +18,12 @@
      *   onUseItem?: Function
      * }} deps
      */
-    constructor({ eventBus, gameState, onRestart, onRestartExpedition, onReturnToTitle, onUseItem }) {
+    constructor({ eventBus, gameState, onRestart, onRestartExpedition, onRespawnCheckpoint, onReturnToTitle, onUseItem }) {
       this.eventBus = eventBus;
       this.gameState = gameState;
       this.onRestart = onRestart;
       this.onRestartExpedition = onRestartExpedition || onRestart;
+      this.onRespawnCheckpoint = onRespawnCheckpoint;
       this.onReturnToTitle = onReturnToTitle;
       this.onUseItem = onUseItem;
 
@@ -43,6 +44,7 @@
       this._bannerTimer = null;
       this._hurtTimer = null;
       this._healTimer = null;
+      this._checkpointTimer = null;
 
       // Survival meters
       this.healthValueEl = document.getElementById('health-value');
@@ -93,6 +95,7 @@
       this.gameOverReasonEl = document.getElementById('game-over-reason');
       this.gameOverCrystalsEl = document.getElementById('game-over-crystals');
       this.gameOverTimeEl = document.getElementById('game-over-time');
+      this.gameOverCheckpointBtnEl = document.getElementById('game-over-checkpoint-button');
       this.gameOverRestartBtnEl = document.getElementById('game-over-restart-button');
       this.gameOverTitleBtnEl = document.getElementById('game-over-title-button');
 
@@ -102,6 +105,7 @@
       this._onResumeClick = () => this.resumeGame();
       this._onRestartClick = () => this.restartGame();
       this._onRestartExpeditionClick = () => this.restartExpedition();
+      this._onRespawnCheckpointClick = () => this.respawnAtCheckpoint();
       this._onTitleClick = () => this.returnToTitle();
       this._onUseFoodClick = () => this._triggerUseItem('food', this.useFoodBtnEl);
       this._onUseMedkitClick = () => this._triggerUseItem('medkit', this.useMedkitBtnEl);
@@ -118,6 +122,7 @@
         [this.pauseTitleButtonEl, this._onTitleClick],
         [this.completeRestartBtnEl, this._onRestartExpeditionClick],
         [this.completeTitleBtnEl, this._onTitleClick],
+        [this.gameOverCheckpointBtnEl, this._onRespawnCheckpointClick],
         [this.gameOverRestartBtnEl, this._onRestartClick],
         [this.gameOverTitleBtnEl, this._onTitleClick],
         [this.useFoodBtnEl, this._onUseFoodClick],
@@ -195,6 +200,14 @@
         this._triggerHealFeedback(info);
       });
 
+      this.eventBus.on(EVENTS.CHECKPOINT_ACTIVATED, (info) => {
+        this._triggerCheckpointFeedback(info);
+      });
+
+      this.eventBus.on(EVENTS.PLAYER_RESPAWNED, () => {
+        this._announce('Respawned at latest checkpoint.');
+      });
+
       this.updateCrystals(0, this.gameState.totalCrystals);
       this.updateProgress(0);
       this.updateTimer(this.gameState.levelTimeRemaining);
@@ -262,6 +275,12 @@
         this.onRestartExpedition();
       }
       this._announce('Expedition restarted from Level 1.');
+    }
+
+    respawnAtCheckpoint() {
+      if (typeof this.onRespawnCheckpoint === 'function') {
+        this.onRespawnCheckpoint();
+      }
     }
 
     updateLevelLabel(levelId, levelName) {
@@ -459,9 +478,21 @@
       if (this.gameOverTimeEl && summary) {
         this.gameOverTimeEl.textContent = `${summary.timeSeconds.toFixed(1)}s`;
       }
-      this._announce('Game Over. Select Restart Level to try again.');
-      if (this.gameOverRestartBtnEl) {
-        this.gameOverRestartBtnEl.focus();
+      const hasCheckpoint = Boolean(summary && summary.hasCheckpoint);
+      if (this.gameOverCheckpointBtnEl) {
+        this.gameOverCheckpointBtnEl.hidden = !hasCheckpoint;
+        this.gameOverCheckpointBtnEl.disabled = !hasCheckpoint;
+      }
+      if (hasCheckpoint) {
+        this._announce('Game Over. Select Respawn at Checkpoint or Restart Level.');
+        if (this.gameOverCheckpointBtnEl) {
+          this.gameOverCheckpointBtnEl.focus();
+        }
+      } else {
+        this._announce('Game Over. Select Restart Level to try again.');
+        if (this.gameOverRestartBtnEl) {
+          this.gameOverRestartBtnEl.focus();
+        }
       }
     }
 
@@ -524,6 +555,22 @@
       }
     }
 
+    _triggerCheckpointFeedback(_info) {
+      if (this.hudRootEl) {
+        if (this._checkpointTimer && typeof global.clearTimeout === 'function') {
+          global.clearTimeout(this._checkpointTimer);
+        }
+        this.hudRootEl.classList.toggle('is-checkpoint', true);
+        this._checkpointTimer = global.setTimeout(() => {
+          this._checkpointTimer = null;
+          if (this.hudRootEl) {
+            this.hudRootEl.classList.toggle('is-checkpoint', false);
+          }
+        }, 480);
+      }
+      this._announce('Checkpoint reached! Respawn point saved.');
+    }
+
     _toggleOverlay(el, visible) {
       if (!el) return;
       el.classList.toggle('is-hidden', !visible);
@@ -549,6 +596,7 @@
         [this.pauseTitleButtonEl, this._onTitleClick],
         [this.completeRestartBtnEl, this._onRestartExpeditionClick],
         [this.completeTitleBtnEl, this._onTitleClick],
+        [this.gameOverCheckpointBtnEl, this._onRespawnCheckpointClick],
         [this.gameOverRestartBtnEl, this._onRestartClick],
         [this.gameOverTitleBtnEl, this._onTitleClick],
         [this.useFoodBtnEl, this._onUseFoodClick],

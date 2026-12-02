@@ -20,6 +20,8 @@
       this.crystals = [];
       this.pickups = [];
       this.healthPickups = [];
+      this.checkpoints = [];
+      this.activeCheckpointId = null;
       this.pickupAnimations = [];
       this.patrols = [];
       this.spikes = [];
@@ -65,6 +67,23 @@
       return this.levelData ? this.levelData.spawn : { x: 110, y: 500 };
     }
 
+    getActiveCheckpoint() {
+      if (!this.activeCheckpointId) return null;
+      return this.checkpoints.find((cp) => cp.id === this.activeCheckpointId) || null;
+    }
+
+    hasActiveCheckpoint() {
+      return Boolean(this.getActiveCheckpoint());
+    }
+
+    getActiveRespawnPoint() {
+      const cp = this.getActiveCheckpoint();
+      if (cp) {
+        return { x: cp.spawnX, y: cp.spawnY, checkpointId: cp.id };
+      }
+      return this.getSpawnPoint();
+    }
+
     getTotalCrystals() {
       return this.crystals.length;
     }
@@ -82,9 +101,22 @@
         return false;
       }
 
-      const { EVENTS, SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const { EVENTS, SURVIVAL_CONFIG, PLAYER_CONFIG } = FrozenExpedition.Config;
       this.activeLevelIndex = index;
       this.levelData = this._buildLevelData(index);
+      this.activeCheckpointId = null;
+      this.checkpoints = (this.levelData.checkpoints || []).map((cp, idx) => ({
+        id: cp.id || `l${this.levelData.id}_cp${idx + 1}`,
+        x: cp.x,
+        y: cp.y,
+        width: 38,
+        height: 70,
+        spawnX: Math.max(0, Math.round(cp.x - PLAYER_CONFIG.WIDTH * 0.5)),
+        spawnY: cp.y - PLAYER_CONFIG.HEIGHT,
+        activated: false,
+        activateAnim: 0,
+        pulsePhase: idx * 0.85
+      }));
       this.crystals = this.levelData.crystals.map((c, idx) => ({
         id: idx + 1,
         x: c.x,
@@ -130,6 +162,8 @@
         id: idx + 1,
         x: pt.x,
         y: pt.y,
+        baseX: pt.x,
+        baseDir: pt.dir || 1,
         width: pt.width || 34,
         height: pt.height || 30,
         minX: pt.minX,
@@ -381,6 +415,10 @@
         ],
 
         signpost: { x: 195, y: groundY },
+        checkpoints: [
+          { id: 'l2_cp1', x: 1975, y: groundY },
+          { id: 'l2_cp2', x: 2768, y: groundY }
+        ],
         landmarks: [
           { type: 'stone_cairn', x: 590, y: groundY },
           { type: 'ice_cluster', x: 990, y: groundY, scale: 1.1 },
@@ -508,6 +546,10 @@
         ],
 
         signpost: { x: 190, y: groundY },
+        checkpoints: [
+          { id: 'l3_cp1', x: 1315, y: groundY },
+          { id: 'l3_cp2', x: 2495, y: groundY }
+        ],
         landmarks: [
           { type: 'ice_cluster', x: 705, y: groundY, scale: 1.1 },
           { type: 'ice_cluster', x: 1330, y: groundY, scale: 1.2 },
@@ -646,6 +688,11 @@
         ],
 
         signpost: { x: 185, y: groundY },
+        checkpoints: [
+          { id: 'l4_cp1', x: 1245, y: groundY },
+          { id: 'l4_cp2', x: 2415, y: groundY },
+          { id: 'l4_cp3', x: 3655, y: groundY }
+        ],
         landmarks: [
           { type: 'lantern_post', x: 150, y: groundY },
           { type: 'ice_cluster', x: 1260, y: groundY, scale: 1.15 },
@@ -788,6 +835,10 @@
         ],
 
         signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l5_cp1', x: 1365, y: groundY },
+          { id: 'l5_cp2', x: 2775, y: groundY }
+        ],
         landmarks: [
           { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
           { type: 'ice_cluster', x: 1380, y: groundY, scale: 1.15 },
@@ -897,6 +948,9 @@
         ],
 
         signpost: { x: 205, y: groundY },
+        checkpoints: [
+          { id: 'l1_cp1', x: 1735, y: groundY }
+        ],
 
         // Non-blocking visual landmarks for Phase 05 environmental storytelling
         landmarks: [
@@ -1017,6 +1071,9 @@
       // 1c. Instant Health Pickups (prevent duplicate & full-health collection)
       this._updateHealthPickups(dt, p, playerCenterX, playerCenterY);
 
+      // 1d. Checkpoints (activate once with visual/audio feedback)
+      this._updateCheckpoints(dt, p);
+
       // 2. Progress toward endpoint
       const startX = this.levelData.spawn.x;
       const endX = this.levelData.endpoint.x + this.levelData.endpoint.width * 0.4;
@@ -1110,6 +1167,7 @@
       this._renderSpikes(ctx, viewLeft, viewRight);
       this._renderPatrols(ctx, viewLeft, viewRight);
       this._renderFallingIcicles(ctx, viewLeft, viewRight);
+      this._renderCheckpoints(ctx, viewLeft, viewRight);
       this._renderEndpoint(ctx);
       this._renderCrystals(ctx, viewLeft, viewRight);
       this._renderPickups(ctx, viewLeft, viewRight);
@@ -2118,6 +2176,193 @@
         ctx.lineTo(cx, cy + r);
         ctx.lineTo(cx - r * 0.68, cy - r * 0.15);
         ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    /**
+     * Safely reset cracked platforms and nearby icicles/patrols around a respawn point.
+     * @param {number} spawnX
+     * @param {number} [safeRadius=460]
+     */
+    resetHazardsNearPoint(spawnX, safeRadius = 460) {
+      if (this.levelData && Array.isArray(this.levelData.platforms)) {
+        for (const plat of this.levelData.platforms) {
+          if (plat.type === 'cracked_ice') {
+            plat.crackState = 'intact';
+            plat.disabled = false;
+            plat.crackTimer = 0;
+          }
+        }
+      }
+
+      for (const ic of this.fallingIcicles) {
+        if (Math.abs(ic.x - spawnX) <= safeRadius) {
+          ic.state = 'hanging';
+          ic.y = ic.anchorY;
+          ic.vy = 0;
+          ic.timer = 0;
+        }
+      }
+
+      for (const pt of this.patrols) {
+        const minDist = Math.min(Math.abs(pt.x - spawnX), Math.abs(pt.baseX - spawnX));
+        if (minDist <= safeRadius) {
+          let safeX = pt.baseX;
+          if (Math.abs(safeX - spawnX) < 150 && typeof pt.minX === 'number' && typeof pt.maxX === 'number') {
+            safeX = Math.abs(pt.minX - spawnX) > Math.abs(pt.maxX - spawnX) ? pt.minX : pt.maxX;
+          }
+          pt.x = safeX;
+          pt.dir = pt.baseDir || 1;
+        }
+      }
+    }
+
+    _updateCheckpoints(dt, player) {
+      if (player.isDead) return;
+      const { EVENTS } = FrozenExpedition.Config;
+
+      for (const cp of this.checkpoints) {
+        if (cp.activateAnim > 0) {
+          cp.activateAnim = Math.max(0, cp.activateAnim - dt);
+        }
+        if (cp.activated) continue;
+
+        const box = {
+          x: cp.x - 24,
+          y: cp.y - cp.height,
+          width: cp.width + 10,
+          height: cp.height
+        };
+        if (!this._aabbOverlap(player, box)) continue;
+
+        cp.activated = true;
+        cp.activateAnim = 0.7;
+        const current = this.getActiveCheckpoint();
+        if (!current || cp.x >= current.x) {
+          this.activeCheckpointId = cp.id;
+        }
+
+        this._spawnSparkles(cp.x, cp.y - cp.height + 16, 'rgba(104, 248, 212,');
+        this.playCheckpointChime(false);
+
+        if (this.context && this.context.eventBus) {
+          this.context.eventBus.emit(EVENTS.CHECKPOINT_ACTIVATED, {
+            checkpointId: cp.id,
+            levelId: this.levelData ? this.levelData.id : 1,
+            x: cp.x,
+            y: cp.y,
+            spawnX: cp.spawnX,
+            spawnY: cp.spawnY
+          });
+        }
+      }
+    }
+
+    /**
+     * Play a soft synthesized Arctic chime using Web Audio when available in browser runtimes.
+     * @param {boolean} [isRespawn=false]
+     */
+    playCheckpointChime(isRespawn = false) {
+      try {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!this._audioCtx) {
+          this._audioCtx = new AudioCtx();
+        }
+        const ctx = this._audioCtx;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          ctx.resume().catch(() => {});
+        }
+        const now = ctx.currentTime;
+        const notes = isRespawn ? [440, 659.25] : [587.33, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.085);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.085);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.085 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.085 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.085);
+          osc.stop(now + idx * 0.085 + 0.3);
+        });
+      } catch (_err) {
+        // Ignore audio failures when audio is blocked or unsupported.
+      }
+    }
+
+    _renderCheckpoints(ctx, viewLeft, viewRight) {
+      for (const cp of this.checkpoints) {
+        if (!this._isVisible(cp.x - 40, 80, viewLeft, viewRight, 100)) continue;
+
+        const baseX = cp.x;
+        const baseY = cp.y;
+        const topY = baseY - cp.height;
+        const pulse = 0.72 + 0.28 * Math.sin(this.animTime * 3.4 + cp.pulsePhase);
+
+        // Snow pedestal base
+        ctx.fillStyle = '#33526d';
+        ctx.fillRect(baseX - 11, baseY - 8, 22, 8);
+        ctx.fillStyle = '#eef8ff';
+        ctx.beginPath();
+        ctx.ellipse(baseX, baseY - 8, 12, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Beacon pole
+        ctx.fillStyle = cp.activated ? '#2c5a73' : '#263b4e';
+        ctx.fillRect(baseX - 2.5, topY + 10, 5, cp.height - 18);
+
+        // Banner pennant
+        const wave = cp.activated ? Math.sin(this.animTime * 5.2 + cp.pulsePhase) * 3.2 : 0;
+        ctx.fillStyle = cp.activated ? '#35dca8' : '#5f7e99';
+        ctx.beginPath();
+        ctx.moveTo(baseX + 2.5, topY + 20);
+        if (cp.activated) {
+          ctx.quadraticCurveTo(baseX + 16, topY + 18 + wave, baseX + 28, topY + 24 + wave * 0.6);
+          ctx.lineTo(baseX + 2.5, topY + 32);
+        } else {
+          ctx.lineTo(baseX + 14, topY + 26);
+          ctx.lineTo(baseX + 8, topY + 38);
+          ctx.lineTo(baseX + 2.5, topY + 34);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Activated halo + expanding burst ring
+        const orbY = topY + 10;
+        if (cp.activated) {
+          const glow = ctx.createRadialGradient(baseX, orbY, 2, baseX, orbY, 28 * pulse);
+          glow.addColorStop(0, 'rgba(116, 255, 214, 0.85)');
+          glow.addColorStop(0.5, 'rgba(62, 224, 184, 0.35)');
+          glow.addColorStop(1, 'rgba(62, 224, 184, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(baseX, orbY, 28 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (cp.activateAnim > 0) {
+          const prog = 1 - cp.activateAnim / 0.7;
+          ctx.strokeStyle = `rgba(130, 255, 220, ${(0.85 * (1 - prog)).toFixed(3)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(baseX, orbY, 10 + prog * 34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Lantern crystal core
+        ctx.fillStyle = cp.activated ? '#79ffdb' : '#7ba6c4';
+        ctx.beginPath();
+        ctx.arc(baseX, orbY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = cp.activated ? '#e8fff9' : '#b7d6ea';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(baseX, orbY, 6.5, 0, Math.PI * 2);
         ctx.stroke();
       }
     }

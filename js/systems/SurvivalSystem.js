@@ -111,12 +111,21 @@
         }
 
         if (this.context && this.context.eventBus) {
+          const levelSystem =
+            this.context && this.context.systemRegistry
+              ? this.context.systemRegistry.get('LevelSystem')
+              : null;
           this.context.eventBus.emit(EVENTS.PLAYER_DIED, { reason });
           this.context.eventBus.emit(EVENTS.GAME_OVER, {
             reason,
             crystalsCollected: gameState ? gameState.crystalsCollected : 0,
             totalCrystals: gameState ? gameState.totalCrystals : 12,
-            timeSeconds: gameState ? gameState.activeSeconds : 0
+            timeSeconds: gameState ? gameState.activeSeconds : 0,
+            hasCheckpoint: Boolean(
+              levelSystem &&
+                typeof levelSystem.hasActiveCheckpoint === 'function' &&
+                levelSystem.hasActiveCheckpoint()
+            )
           });
         }
 
@@ -124,6 +133,31 @@
           gameState.setStatus(GAME_STATES.GAME_OVER);
         }
       }
+    }
+
+    /**
+     * Restore appropriate health and survival minimums when respawning at a checkpoint.
+     */
+    reviveAtCheckpoint() {
+      const { PLAYER_CONFIG, SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      this.isDead = false;
+      this.lastDamageCause = '';
+      this.health = Math.min(
+        this.maxHealth,
+        (PLAYER_CONFIG && PLAYER_CONFIG.CHECKPOINT_RESPAWN_HEALTH) || this.maxHealth
+      );
+      this.hunger = Math.max(
+        this.hunger,
+        (SURVIVAL_CONFIG && SURVIVAL_CONFIG.CHECKPOINT_MIN_HUNGER) || 65
+      );
+      this.warmth = Math.max(
+        this.warmth,
+        (SURVIVAL_CONFIG && SURVIVAL_CONFIG.CHECKPOINT_MIN_WARMTH) || 65
+      );
+      if (this.context && this.context.gameState) {
+        this.context.gameState.gameOverReason = '';
+      }
+      this._syncAndEmit();
     }
 
     restoreHealth(amount, source = 'medkit') {

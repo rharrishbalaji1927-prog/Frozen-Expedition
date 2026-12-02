@@ -101,11 +101,44 @@
       startScreenUI.focusPlayButton();
     }
 
+    function respawnAtCheckpoint() {
+      if (typeof levelSystem.hasActiveCheckpoint !== 'function' || !levelSystem.hasActiveCheckpoint()) {
+        return false;
+      }
+      clearTransition();
+      const cpPoint = levelSystem.getActiveRespawnPoint();
+      inputManager.clear();
+      survivalSystem.reviveAtCheckpoint();
+      if (typeof levelSystem.resetHazardsNearPoint === 'function') {
+        levelSystem.resetHazardsNearPoint(cpPoint.x);
+      }
+      if (typeof enemySystem.resetNearPoint === 'function') {
+        enemySystem.resetNearPoint(cpPoint.x, cpPoint.y);
+      }
+      playerSystem.respawnAtCheckpoint(cpPoint);
+      const viewport = canvasManager.getViewport();
+      camera.updateViewport(viewport);
+      camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
+      if (typeof levelSystem.playCheckpointChime === 'function') {
+        levelSystem.playCheckpointChime(true);
+      }
+      gameState.setStatus(GAME_STATES.PLAYING);
+      eventBus.emit(EVENTS.PLAYER_RESPAWNED, {
+        checkpointId: cpPoint.checkpointId || null,
+        x: cpPoint.x,
+        y: cpPoint.y,
+        health: survivalSystem.health,
+        maxHealth: survivalSystem.maxHealth
+      });
+      return true;
+    }
+
     const gameHUD = new FrozenExpedition.GameHUD({
       eventBus,
       gameState,
       onRestart: restartLevel,
       onRestartExpedition: restartExpedition,
+      onRespawnCheckpoint: respawnAtCheckpoint,
       onReturnToTitle: returnToTitle,
       onUseItem: (type) => inventorySystem.useItem(type)
     });
@@ -302,6 +335,7 @@
       transitionState,
       restartLevel,
       restartExpedition,
+      respawnAtCheckpoint,
       returnToTitle,
       start
     };

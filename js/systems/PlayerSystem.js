@@ -315,7 +315,21 @@
           { ignoreInvuln: true }
         );
         if (!p.isDead) {
-          const safePoint = levelSystem ? levelSystem.getSpawnPoint() : this.spawnPoint;
+          const safePoint = levelSystem
+            ? typeof levelSystem.getActiveRespawnPoint === 'function'
+              ? levelSystem.getActiveRespawnPoint()
+              : levelSystem.getSpawnPoint()
+            : this.spawnPoint;
+          if (levelSystem && typeof levelSystem.resetHazardsNearPoint === 'function') {
+            levelSystem.resetHazardsNearPoint(safePoint.x);
+          }
+          const enemySystem =
+            this.context && this.context.systemRegistry
+              ? this.context.systemRegistry.get('EnemySystem')
+              : null;
+          if (enemySystem && typeof enemySystem.resetNearPoint === 'function') {
+            enemySystem.resetNearPoint(safePoint.x, safePoint.y);
+          }
           this.spawnAt(safePoint.x, safePoint.y);
           p.invulnTimer = PLAYER_CONFIG.HAZARD_INVULN_SECONDS;
           p.hitFlashTimer = PLAYER_CONFIG.HIT_FLASH_SECONDS || 0.26;
@@ -464,6 +478,18 @@
       const kbVy =
         knockbackVy !== undefined ? knockbackVy : PLAYER_CONFIG.DAMAGE_KNOCKBACK_VY || -260;
       return this.hitHazard(amount, cause, kbVx, kbVy);
+    }
+
+    /**
+     * Respawn the explorer cleanly at an activated checkpoint with brief grace invulnerability.
+     * @param {{x:number,y:number}} point
+     */
+    respawnAtCheckpoint(point) {
+      if (!point) return;
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      this.spawnAt(point.x, point.y);
+      this.player.invulnTimer = PLAYER_CONFIG.CHECKPOINT_RESPAWN_INVULN_SECONDS || 1.4;
+      this.triggerHealFeedback(0);
     }
 
     /**

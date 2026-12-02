@@ -81,6 +81,7 @@
           minX: spec.minX,
           maxX: spec.maxX,
           followPlatformBounds: Boolean(spec.followPlatformBounds || spawnPlat),
+          baseDir: spec.dir || 1,
           dir: spec.dir || 1,
           vx: 0,
           vy: 0,
@@ -132,6 +133,47 @@
         }
         return enemy;
       });
+    }
+
+    /**
+     * Clear in-flight projectiles and safely reset nearby enemies around a checkpoint respawn point.
+     * @param {number} spawnX
+     * @param {number} _spawnY
+     * @param {number} [safeRadius=460]
+     */
+    resetNearPoint(spawnX, _spawnY, safeRadius = 460) {
+      this.projectiles.length = 0;
+      this.effects.length = 0;
+
+      const levelSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('LevelSystem')
+          : null;
+      const levelData = levelSystem ? levelSystem.levelData : null;
+
+      for (const e of this.enemies) {
+        const minDist = Math.min(Math.abs(e.x - spawnX), Math.abs(e.baseX - spawnX));
+        if (minDist > safeRadius) continue;
+
+        let safeX = e.baseX;
+        if (Math.abs(safeX - spawnX) < 150 && typeof e.minX === 'number' && typeof e.maxX === 'number') {
+          safeX = Math.abs(e.minX - spawnX) > Math.abs(e.maxX - spawnX) ? e.minX : e.maxX;
+        }
+        e.x = safeX;
+        e.y = e.baseY;
+        e.dir = e.baseDir || 1;
+        e.vx = 0;
+        e.vy = 0;
+        e.state = 'patrol';
+        e.stateTimer = 0;
+        e.cooldownTimer = Math.max(e.cooldownTimer || 0, 0.85);
+        e.burstRemaining = 0;
+        e.burstTimer = 0;
+        e.shardDropped = false;
+        if (e.type === 'frost_crawler') {
+          this._syncInitialSurface(e, levelData);
+        }
+      }
     }
 
     _syncInitialSurface(enemy, levelData) {

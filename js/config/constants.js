@@ -60,6 +60,8 @@
     PLATFORM_SNAP_TOLERANCE: 8,
     MAX_HEALTH: 100,
     HAZARD_INVULN_SECONDS: 0.9,
+    CHECKPOINT_RESPAWN_INVULN_SECONDS: 1.4,
+    CHECKPOINT_RESPAWN_HEALTH: 100,
     HIT_FLASH_SECONDS: 0.26,
     HEAL_FLASH_SECONDS: 0.36,
     DAMAGE_KNOCKBACK_VX: 210,
@@ -84,6 +86,8 @@
     FOOD_HUNGER_RESTORE: 35,
     MEDKIT_HEALTH_RESTORE: 40,
     HEALTH_PICKUP_RESTORE: 25,
+    CHECKPOINT_MIN_HUNGER: 65,
+    CHECKPOINT_MIN_WARMTH: 65,
     WOOD_WARMTH_RESTORE: 30
   });
 
@@ -109,6 +113,8 @@
     PLAYER_DAMAGED: 'player:damaged',
     PLAYER_HEALED: 'player:healed',
     PLAYER_DIED: 'player:died',
+    PLAYER_RESPAWNED: 'player:respawned',
+    CHECKPOINT_ACTIVATED: 'level:checkpointActivated',
     COLLISION_DETECTED: 'collision:detected',
     CRYSTAL_COLLECTED: 'crystal:collected',
     ITEM_COLLECTED: 'inventory:itemCollected',

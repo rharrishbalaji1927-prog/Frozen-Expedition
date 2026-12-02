@@ -280,6 +280,14 @@ body {
   box-shadow: 0 0 12px rgba(88, 244, 180, 0.85);
 }
 
+.hud-root.is-checkpoint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px rgba(78, 240, 206, 0.36);
+}
+
 .hud-root[hidden] {
   display: none;
 }
