@@ -1,7 +1,8 @@
 /**
- * Original 2D illustrated Arctic Adventurer renderer.
- * Draws layered parka, fur trim, backpack, articulated limbs, goggles, and dynamic scarf
- * across Idle, Running, Jumping, and Falling states.
+ * Polished 2D illustrated Arctic Adventurer renderer (Phase 04).
+ * Features smooth pose blending across Idle, Running, Jumping, and Falling states,
+ * squash & stretch on jump/landing, 2-segment articulated limbs, secondary backpack motion,
+ * dynamic multi-point flowing scarf, and crisp Arctic gear details.
  */
 (function (global) {
   'use strict';
@@ -9,279 +10,601 @@
   const FrozenExpedition = (global.FrozenExpedition = global.FrozenExpedition || {});
 
   class PlayerRenderer {
+    createAnimState(facing = 1) {
+      return {
+        bodyBob: 0,
+        bodyTilt: 0,
+        headTilt: 0,
+        frontLegAngle: -0.05,
+        rearLegAngle: 0.06,
+        frontKneeBend: 0.04,
+        rearKneeBend: 0.04,
+        frontArmAngle: 0.08,
+        rearArmAngle: -0.08,
+        frontElbowBend: -0.18,
+        rearElbowBend: -0.16,
+        scaleX: 1,
+        scaleY: 1,
+        backpackBob: 0,
+        backpackTilt: 0,
+        scarfSpeedX: 0,
+        scarfVelY: 0,
+        scarfWaveTime: 0,
+        facingVisual: facing >= 0 ? 1 : -1
+      };
+    }
+
+    /**
+     * Smoothly update interpolated animation pose and secondary motion.
+     * @param {Object} player
+     * @param {number} dt
+     * @param {{ justJumped?: boolean, justLanded?: boolean, impactSpeed?: number }} [events]
+     */
+    updateAnim(player, dt, events = {}) {
+      if (!player.anim) {
+        player.anim = this.createAnimState(player.facing);
+      }
+
+      const anim = player.anim;
+      const t = player.animTime || 0;
+      const state = player.state || 'idle';
+      const speedRatio = Math.min(1, Math.abs(player.vx || 0) / 340);
+      const facing = player.facing >= 0 ? 1 : -1;
+
+      // Target pose values
+      let tBob = 0;
+      let tTilt = 0;
+      let tHeadTilt = 0;
+      let tFrontLeg = -0.05;
+      let tRearLeg = 0.06;
+      let tFrontKnee = 0.04;
+      let tRearKnee = 0.04;
+      let tFrontArm = 0.08;
+      let tRearArm = -0.08;
+      let tFrontElbow = -0.18;
+      let tRearElbow = -0.16;
+      let tPackBob = 0;
+      let tPackTilt = 0;
+      let tScaleX = 1;
+      let tScaleY = 1;
+
+      if (state === 'idle') {
+        const breathe = Math.sin(t * 2.5);
+        tBob = breathe * 1.5;
+        tTilt = breathe * 0.015;
+        tHeadTilt = -breathe * 0.02;
+        tFrontArm = 0.08 + breathe * 0.045;
+        tRearArm = -0.08 - breathe * 0.035;
+        tFrontElbow = -0.2 + breathe * 0.04;
+        tRearElbow = -0.16 - breathe * 0.03;
+        tPackBob = Math.sin(t * 2.5 - 0.4) * 0.9;
+      } else if (state === 'running') {
+        const cycle = player.runCycle || 0;
+        const stride = Math.sin(cycle);
+        const oppStride = Math.sin(cycle + Math.PI);
+
+        tBob = -Math.abs(stride) * (2.6 + 1.8 * speedRatio);
+        tTilt = 0.05 + 0.11 * speedRatio;
+        tHeadTilt = -0.04 * speedRatio;
+
+        const hipAmp = 0.32 + 0.48 * speedRatio;
+        tFrontLeg = stride * hipAmp;
+        tRearLeg = oppStride * hipAmp;
+
+        // Bend knee on backward recovery swing, soften on forward plant
+        tFrontKnee = (Math.max(0, -Math.cos(cycle)) * 0.85 + 0.12) * speedRatio;
+        tRearKnee = (Math.max(0, -Math.cos(cycle + Math.PI)) * 0.85 + 0.12) * speedRatio;
+
+        const armAmp = 0.3 + 0.48 * speedRatio;
+        tFrontArm = -stride * armAmp;
+        tRearArm = -oppStride * armAmp;
+        tFrontElbow = -0.52 - 0.25 * speedRatio + Math.max(0, -stride) * 0.22;
+        tRearElbow = -0.48 - 0.25 * speedRatio + Math.max(0, -oppStride) * 0.22;
+
+        tPackBob = Math.sin(cycle * 2 - 0.65) * (1.8 + 1.1 * speedRatio);
+        tPackTilt = -0.05 * speedRatio + Math.cos(cycle * 2) * 0.04;
+      } else if (state === 'jumping') {
+        const riseRatio = Math.min(1, Math.abs(player.vy || 0) / 660);
+        tBob = -1.5;
+        tTilt = 0.08;
+        tHeadTilt = -0.06;
+        tFrontLeg = -0.48;
+        tRearLeg = 0.36;
+        tFrontKnee = 0.78;
+        tRearKnee = 0.34;
+        tFrontArm = -1.18 - riseRatio * 0.22;
+        tRearArm = -0.82 - riseRatio * 0.18;
+        tFrontElbow = -0.42;
+        tRearElbow = -0.36;
+        tPackBob = 2.6;
+        tPackTilt = -0.1;
+      } else if (state === 'falling') {
+        const fallRatio = Math.min(1, Math.max(0, (player.vy || 0) / 760));
+        tBob = 0.5;
+        tTilt = -0.06;
+        tHeadTilt = 0.06;
+        tFrontLeg = -0.18;
+        tRearLeg = 0.25;
+        tFrontKnee = 0.3;
+        tRearKnee = 0.38;
+        tFrontArm = -1.36 - fallRatio * 0.18;
+        tRearArm = -1.14 - fallRatio * 0.15;
+        tFrontElbow = -0.24;
+        tRearElbow = -0.22;
+        tPackBob = -2.4 - fallRatio * 1.4;
+        tPackTilt = 0.11 + fallRatio * 0.06;
+        tScaleX = 1 - fallRatio * 0.05;
+        tScaleY = 1 + fallRatio * 0.05;
+      }
+
+      // Squash & stretch impulses on jump and landing
+      if (events.justJumped) {
+        anim.scaleX = 0.86;
+        anim.scaleY = 1.15;
+      } else if (events.justLanded) {
+        const impact = Math.max(220, Math.min(920, events.impactSpeed || 340));
+        const squash = 0.06 + (impact / 920) * 0.14;
+        anim.scaleX = 1 + squash;
+        anim.scaleY = 1 - squash * 0.85;
+        anim.backpackBob = Math.min(4.5, anim.backpackBob + 2.8);
+      }
+
+      const limbLerp = 1 - Math.exp(-17 * dt);
+      const bodyLerp = 1 - Math.exp(-14 * dt);
+      const packLerp = 1 - Math.exp(-11 * dt);
+      const scaleLerp = 1 - Math.exp(-15 * dt);
+      const scarfLerp = 1 - Math.exp(-9 * dt);
+
+      anim.bodyBob = this._lerp(anim.bodyBob, tBob, bodyLerp);
+      anim.bodyTilt = this._lerp(anim.bodyTilt, tTilt, bodyLerp);
+      anim.headTilt = this._lerp(anim.headTilt, tHeadTilt, bodyLerp);
+
+      anim.frontLegAngle = this._lerp(anim.frontLegAngle, tFrontLeg, limbLerp);
+      anim.rearLegAngle = this._lerp(anim.rearLegAngle, tRearLeg, limbLerp);
+      anim.frontKneeBend = this._lerp(anim.frontKneeBend, tFrontKnee, limbLerp);
+      anim.rearKneeBend = this._lerp(anim.rearKneeBend, tRearKnee, limbLerp);
+
+      anim.frontArmAngle = this._lerp(anim.frontArmAngle, tFrontArm, limbLerp);
+      anim.rearArmAngle = this._lerp(anim.rearArmAngle, tRearArm, limbLerp);
+      anim.frontElbowBend = this._lerp(anim.frontElbowBend, tFrontElbow, limbLerp);
+      anim.rearElbowBend = this._lerp(anim.rearElbowBend, tRearElbow, limbLerp);
+
+      anim.backpackBob = this._lerp(anim.backpackBob, tPackBob, packLerp);
+      anim.backpackTilt = this._lerp(anim.backpackTilt, tPackTilt, packLerp);
+
+      anim.scaleX = this._lerp(anim.scaleX, tScaleX, scaleLerp);
+      anim.scaleY = this._lerp(anim.scaleY, tScaleY, scaleLerp);
+
+      // Scarf lags smoothly behind actual horizontal & vertical velocity
+      const localVx = (player.vx || 0) * facing;
+      anim.scarfSpeedX = this._lerp(anim.scarfSpeedX, localVx, scarfLerp);
+      anim.scarfVelY = this._lerp(anim.scarfVelY, player.vy || 0, scarfLerp);
+      anim.scarfWaveTime += dt * (4.6 + speedRatio * 8.4);
+
+      // Crisp but smooth turn-around scale without ever collapsing to zero width
+      const turnStep = Math.min(1, 22 * dt);
+      anim.facingVisual = this._lerp(anim.facingVisual, facing, turnStep);
+      if (Math.abs(anim.facingVisual) < 0.25) {
+        anim.facingVisual = facing * 0.25;
+      }
+    }
+
     /**
      * Draw the player character in world space.
      * @param {CanvasRenderingContext2D} ctx
      * @param {Object} player
      */
     render(ctx, player) {
-      const centerX = player.x + player.width * 0.5;
-      const bottomY = player.y + player.height;
-      const state = player.state;
-      const t = player.animTime;
-
-      let bodyBob = 0;
-      let bodyTilt = 0;
-      let legSwing = 0;
-      let armSwing = 0;
-      let rearKneeTuck = 0;
-      let frontKneeTuck = 0;
-      let armsLift = 0;
-
-      if (state === 'idle') {
-        bodyBob = Math.sin(t * 2.8) * 1.4;
-        armSwing = Math.sin(t * 2.8) * 0.06;
-      } else if (state === 'running') {
-        const cycle = player.runCycle;
-        bodyBob = Math.abs(Math.sin(cycle)) * -3.2;
-        bodyTilt = 0.11;
-        legSwing = Math.sin(cycle) * 0.72;
-        armSwing = -Math.sin(cycle) * 0.65;
-      } else if (state === 'jumping') {
-        bodyTilt = 0.06;
-        legSwing = 0.34;
-        rearKneeTuck = 5;
-        armsLift = -0.85;
-      } else if (state === 'falling') {
-        bodyTilt = -0.05;
-        legSwing = -0.22;
-        frontKneeTuck = 2;
-        armsLift = -1.25;
+      if (!player.anim) {
+        player.anim = this.createAnimState(player.facing);
       }
 
-      // Ground contact shadow when grounded
+      const anim = player.anim;
+      const centerX = player.x + player.width * 0.5;
+      const bottomY = player.y + player.height;
+      const t = player.animTime || 0;
+      const facing = player.facing >= 0 ? 1 : -1;
+
+      // Ground contact shadow when grounded (scales subtly with squash)
       if (player.isGrounded) {
         ctx.fillStyle = 'rgba(20, 48, 72, 0.28)';
         ctx.beginPath();
-        ctx.ellipse(centerX, bottomY + 1, 16, 4.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          centerX,
+          bottomY + 1,
+          16.5 * anim.scaleX,
+          4.4,
+          0,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       }
 
       ctx.save();
-      ctx.translate(centerX, bottomY + bodyBob);
-      ctx.scale(player.facing, 1);
-      ctx.rotate(bodyTilt);
+      ctx.translate(centerX, bottomY + anim.bodyBob);
+      ctx.scale(facing * Math.abs(anim.facingVisual) * anim.scaleX, anim.scaleY);
+      ctx.rotate(anim.bodyTilt);
 
-      // Dynamic trailing scarf behind body
-      this._drawScarfTail(ctx, player, t);
+      // 1. Dynamic flowing scarf tail behind torso & backpack
+      this._drawScarfTail(ctx, anim);
 
-      // Rear arm (behind torso)
-      this._drawArm(ctx, -3, -38, armSwing * -0.9 + armsLift * 0.75, '#9d2c1f', '#3c2e2e');
+      // 2. Rear arm (behind torso)
+      this._drawArm(
+        ctx,
+        -3,
+        -38,
+        anim.rearArmAngle,
+        anim.rearElbowBend,
+        '#9d2c1f',
+        '#7e2117',
+        '#3c2e2e'
+      );
 
-      // Backpack with rolled bedroll
-      this._drawBackpack(ctx);
+      // 3. Backpack with secondary bounce/tilt
+      this._drawBackpack(ctx, anim);
 
-      // Rear leg & boot
-      this._drawLeg(ctx, -4, -20, -legSwing, rearKneeTuck, '#1d3448', '#2a2224');
+      // 4. Rear articulated leg & snow boot
+      this._drawLeg(
+        ctx,
+        -4,
+        -21,
+        anim.rearLegAngle,
+        anim.rearKneeBend,
+        '#1b3145',
+        '#142536',
+        '#2a2224'
+      );
 
-      // Front leg & boot
-      this._drawLeg(ctx, 4, -20, legSwing, frontKneeTuck, '#284761', '#382c2e');
+      // 5. Front articulated leg & snow boot
+      this._drawLeg(
+        ctx,
+        4,
+        -21,
+        anim.frontLegAngle,
+        anim.frontKneeBend,
+        '#284761',
+        '#1f3950',
+        '#3b2e30'
+      );
 
-      // Insulated parka torso + fur trim
+      // 6. Layered insulated parka torso + fur hem
       this._drawParka(ctx);
 
-      // Head, fur-trimmed hood, face & goggles
-      this._drawHeadAndHood(ctx, t);
+      // 7. Head, fur-trimmed hood, face, goggles & idle breath puff
+      this._drawHeadAndHood(ctx, t, anim.headTilt, player.state);
 
-      // Scarf collar wrap
+      // 8. Scarf collar wrap
       this._drawScarfCollar(ctx);
 
-      // Front arm & mitten
-      this._drawArm(ctx, 2, -37, armSwing + armsLift, '#c9412b', '#4d3a38');
+      // 9. Front articulated arm & mitten
+      this._drawArm(
+        ctx,
+        2.5,
+        -37.5,
+        anim.frontArmAngle,
+        anim.frontElbowBend,
+        '#d1442c',
+        '#b33420',
+        '#4f3b39'
+      );
 
       ctx.restore();
     }
 
-    _drawBackpack(ctx) {
-      // Main pack body
-      ctx.fillStyle = '#5c4738';
-      this._roundRect(ctx, -18, -42, 11, 21, 4);
+    _drawBackpack(ctx, anim) {
+      ctx.save();
+      ctx.translate(-12, -31 + anim.backpackBob);
+      ctx.rotate(anim.backpackTilt);
+
+      // Shoulder strap connecting pack to parka
+      ctx.strokeStyle = '#3d2f26';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(4, -9);
+      ctx.lineTo(10, -10);
+      ctx.stroke();
+
+      // Main pack body (offset relative to pivot at -12, -31)
+      ctx.fillStyle = '#5c4637';
+      this._roundRect(ctx, -7, -11, 12.5, 21.5, 4);
       ctx.fill();
 
-      // Pack highlight flap
-      ctx.fillStyle = '#7b5f4a';
-      this._roundRect(ctx, -18, -42, 11, 8, 3);
+      // Side gear pocket
+      ctx.fillStyle = '#4c382b';
+      this._roundRect(ctx, -8.5, -2, 4, 10, 2);
+      ctx.fill();
+
+      // Pack top lid flap
+      ctx.fillStyle = '#7e614c';
+      this._roundRect(ctx, -7.5, -11.5, 13, 8.5, 3.5);
       ctx.fill();
 
       // Rolled sleeping mat strapped on top
-      ctx.fillStyle = '#5f8d9c';
+      ctx.fillStyle = '#5f91a1';
       ctx.beginPath();
-      ctx.ellipse(-14, -44, 6.5, 4, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(-2.5, -13.5, 6.8, 4, -0.18, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#d2edf5';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Bedroll straps
+      ctx.strokeStyle = '#3d2f26';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-5, -16.5);
+      ctx.lineTo(-4, -10);
+      ctx.moveTo(0.5, -16);
+      ctx.lineTo(1.5, -10);
       ctx.stroke();
 
       // Brass buckle detail
-      ctx.fillStyle = '#e5b85b';
-      ctx.fillRect(-13, -35, 3, 3);
+      ctx.fillStyle = '#ebbf62';
+      ctx.fillRect(-1.8, -4.5, 3.2, 3.2);
+
+      ctx.restore();
     }
 
-    _drawLeg(ctx, hipX, hipY, angle, kneeLift, pantColor, bootColor) {
+    _drawLeg(ctx, hipX, hipY, hipAngle, kneeBend, thighColor, shinColor, bootColor) {
       ctx.save();
       ctx.translate(hipX, hipY);
-      ctx.rotate(angle);
+      ctx.rotate(hipAngle);
 
-      // Snow pants leg
-      ctx.fillStyle = pantColor;
-      this._roundRect(ctx, -4.5, 0, 9, 13 - kneeLift * 0.4, 3);
+      // Upper thigh
+      ctx.fillStyle = thighColor;
+      this._roundRect(ctx, -4.4, -1, 8.8, 11, 3.2);
+      ctx.fill();
+
+      // Knee joint -> lower shin & boot
+      ctx.translate(0, 9);
+      ctx.rotate(Math.max(0, kneeBend));
+
+      // Lower snow pants shin
+      ctx.fillStyle = shinColor;
+      this._roundRect(ctx, -4, -1, 8, 6, 2.5);
       ctx.fill();
 
       // Fur boot cuff
-      ctx.fillStyle = '#e8dfd0';
-      this._roundRect(ctx, -5, 10 - kneeLift * 0.4, 10, 3.5, 1.5);
+      ctx.fillStyle = '#ece3d4';
+      this._roundRect(ctx, -4.8, 3.2, 9.6, 3.6, 1.6);
       ctx.fill();
 
       // Heavy snow boot
       ctx.fillStyle = bootColor;
-      this._roundRect(ctx, -5, 12.5 - kneeLift * 0.4, 12, 7.5, 2.5);
+      this._roundRect(ctx, -4.8, 5.6, 12.2, 6.8, 2.4);
       ctx.fill();
 
-      // Boot sole highlight
+      // Boot toe cap & treaded sole
       ctx.fillStyle = '#181416';
-      ctx.fillRect(-5, 18.2 - kneeLift * 0.4, 12, 2);
+      ctx.fillRect(-4.8, 10.6, 12.2, 2.1);
 
       ctx.restore();
     }
 
     _drawParka(ctx) {
-      // Parka body
       const parkaGrad = ctx.createLinearGradient(-10, -43, 12, -17);
-      parkaGrad.addColorStop(0, '#e3573b');
-      parkaGrad.addColorStop(1, '#a93021');
+      parkaGrad.addColorStop(0, '#e85e40');
+      parkaGrad.addColorStop(0.65, '#c73e28');
+      parkaGrad.addColorStop(1, '#9b291c');
       ctx.fillStyle = parkaGrad;
 
       ctx.beginPath();
-      ctx.moveTo(-10, -42);
-      ctx.lineTo(10, -42);
-      ctx.quadraticCurveTo(13, -29, 12, -19);
-      ctx.lineTo(-12, -19);
-      ctx.quadraticCurveTo(-13, -29, -10, -42);
+      ctx.moveTo(-10.5, -42);
+      ctx.lineTo(10.5, -42);
+      ctx.quadraticCurveTo(13.5, -29, 12.5, -18.5);
+      ctx.lineTo(-12.5, -18.5);
+      ctx.quadraticCurveTo(-13.5, -29, -10.5, -42);
       ctx.closePath();
       ctx.fill();
 
-      // Central zipper placket
+      // Shoulder & chest rim highlight
+      ctx.strokeStyle = 'rgba(255, 210, 192, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, -40.5);
+      ctx.lineTo(8, -40.5);
+      ctx.stroke();
+
+      // Storm-flap placket & brass snap buttons
       ctx.strokeStyle = 'rgba(72, 16, 12, 0.55)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(3, -40);
-      ctx.lineTo(3, -20);
+      ctx.moveTo(3.5, -40);
+      ctx.lineTo(3.5, -19.5);
       ctx.stroke();
 
-      // Fur hem trim
-      ctx.fillStyle = '#efe6d5';
-      this._roundRect(ctx, -12.5, -21, 25, 4.5, 2.2);
+      ctx.fillStyle = '#e5b85b';
+      ctx.beginPath();
+      ctx.arc(5.5, -34, 1.1, 0, Math.PI * 2);
+      ctx.arc(5.5, -28, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Utility belt
+      ctx.fillStyle = '#3b2c25';
+      ctx.fillRect(-12, -26, 24, 3);
+      ctx.fillStyle = '#e8be63';
+      ctx.fillRect(1.5, -26.3, 4.2, 3.6);
+
+      // Fluffy scalloped fur hem trim
+      ctx.fillStyle = '#f2eadc';
+      this._roundRect(ctx, -13, -21, 26, 4.8, 2.4);
       ctx.fill();
     }
 
-    _drawHeadAndHood(ctx, t) {
-      // Outer parka hood
-      ctx.fillStyle = '#b93726';
+    _drawHeadAndHood(ctx, t, headTilt, state) {
+      ctx.save();
+      ctx.translate(0, -42);
+      ctx.rotate(headTilt);
+      ctx.translate(0, 42);
+
+      // Outer parka hood with back fold shadow
+      ctx.fillStyle = '#a42b1d';
       ctx.beginPath();
-      ctx.arc(-1, -49, 11.5, 0, Math.PI * 2);
+      ctx.arc(-2, -48.5, 11.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fur hood rim
-      ctx.fillStyle = '#f2eadc';
+      ctx.fillStyle = '#c93c28';
       ctx.beginPath();
-      ctx.arc(2.2, -49, 9.6, -Math.PI * 0.68, Math.PI * 0.68);
+      ctx.arc(-0.5, -49.2, 11.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Layered fur hood halo
+      ctx.fillStyle = '#f4ecde';
+      ctx.beginPath();
+      ctx.arc(2.4, -49, 9.8, -Math.PI * 0.72, Math.PI * 0.72);
       ctx.fill();
 
       // Warm face
       ctx.fillStyle = '#f3c6a5';
       ctx.beginPath();
-      ctx.arc(3.5, -49, 7.2, 0, Math.PI * 2);
+      ctx.arc(3.8, -49, 7.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rosy cheek
-      ctx.fillStyle = 'rgba(226, 108, 96, 0.52)';
+      // Subtle nose & rosy cold-air cheek
+      ctx.fillStyle = '#e5ad87';
       ctx.beginPath();
-      ctx.ellipse(6.5, -46.5, 2.2, 1.3, 0, 0, Math.PI * 2);
+      ctx.arc(10.6, -48.3, 1.3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Snow goggle strap
+      ctx.fillStyle = 'rgba(226, 108, 96, 0.56)';
+      ctx.beginPath();
+      ctx.ellipse(6.6, -46.3, 2.3, 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Snow goggle strap & side clip
       ctx.fillStyle = '#243a4d';
-      ctx.fillRect(-5, -52.5, 11, 3.2);
+      ctx.fillRect(-5.5, -52.8, 11.5, 3.3);
+      ctx.fillStyle = '#8faec4';
+      ctx.fillRect(-2, -53, 2.2, 3.6);
 
-      // Snow goggle frame & cyan lens
-      ctx.fillStyle = '#1d2d3d';
-      this._roundRect(ctx, 2.5, -54, 9.5, 6.2, 2.5);
+      // Snow goggle frame & gradient cyan lens
+      ctx.fillStyle = '#1b2b3a';
+      this._roundRect(ctx, 2.4, -54.4, 9.8, 6.5, 2.6);
       ctx.fill();
 
-      ctx.fillStyle = '#6fe6ff';
-      this._roundRect(ctx, 3.7, -53, 7.4, 4.2, 1.8);
+      const lensGrad = ctx.createLinearGradient(3.6, -53.4, 11.2, -48.8);
+      lensGrad.addColorStop(0, '#a3f4ff');
+      lensGrad.addColorStop(0.55, '#59d7f7');
+      lensGrad.addColorStop(1, '#2695c7');
+      ctx.fillStyle = lensGrad;
+      this._roundRect(ctx, 3.6, -53.3, 7.6, 4.4, 1.8);
       ctx.fill();
 
-      // Glint on goggle lens
-      const glintAlpha = 0.65 + 0.25 * Math.sin(t * 3.5);
+      // Animated specular glint on goggle lens
+      const glintAlpha = 0.62 + 0.28 * Math.sin(t * 3.5);
       ctx.fillStyle = `rgba(255, 255, 255, ${glintAlpha.toFixed(2)})`;
       ctx.beginPath();
-      ctx.moveTo(5, -52.5);
-      ctx.lineTo(7.5, -52.5);
-      ctx.lineTo(6, -49.5);
-      ctx.lineTo(4.2, -49.5);
+      ctx.moveTo(5.2, -52.8);
+      ctx.lineTo(7.7, -52.8);
+      ctx.lineTo(6.2, -49.6);
+      ctx.lineTo(4.3, -49.6);
       ctx.closePath();
       ctx.fill();
+
+      // Subtle cold-breath puff when idle
+      if (state === 'idle') {
+        const breathPhase = (t * 0.55) % 1;
+        if (breathPhase < 0.65) {
+          const p = breathPhase / 0.65;
+          const bx = 12 + p * 11;
+          const by = -45.5 - p * 6.5;
+          const alpha = (1 - p) * 0.42;
+          ctx.fillStyle = `rgba(232, 247, 255, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(bx, by, 2.2 + p * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
     }
 
     _drawScarfCollar(ctx) {
-      ctx.fillStyle = '#f2b949';
-      this._roundRect(ctx, -9, -43, 20, 5.5, 2.6);
+      const scarfGrad = ctx.createLinearGradient(-9, -43.5, 11, -37);
+      scarfGrad.addColorStop(0, '#f5c253');
+      scarfGrad.addColorStop(1, '#dc982b');
+      ctx.fillStyle = scarfGrad;
+      this._roundRect(ctx, -9.2, -43.2, 20.4, 5.8, 2.8);
       ctx.fill();
 
-      ctx.strokeStyle = '#c48622';
+      ctx.strokeStyle = '#b97b1c';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
 
-    _drawScarfTail(ctx, player, t) {
-      const speedFactor = Math.min(1, Math.abs(player.vx) / 340);
-      const liftY = Math.max(-10, Math.min(10, -player.vy * 0.015));
-      const flutter = Math.sin(t * (6 + speedFactor * 9)) * (2.5 + speedFactor * 3.5);
-      const tailLen = 13 + speedFactor * 10;
+    _drawScarfTail(ctx, anim) {
+      const speedFactor = Math.min(1.1, Math.abs(anim.scarfSpeedX) / 340);
+      const dirFactor = anim.scarfSpeedX >= -20 ? 1 : 0.45;
+      const tailLen = (13 + speedFactor * 14) * dirFactor;
+      const liftY = Math.max(-12, Math.min(11, -anim.scarfVelY * 0.018));
+      const waveA = Math.sin(anim.scarfWaveTime) * (2.2 + speedFactor * 3.4);
+      const waveB = Math.cos(anim.scarfWaveTime * 1.25) * (2.8 + speedFactor * 4.2);
 
-      ctx.fillStyle = '#eab03e';
+      const midX = -6 - tailLen * 0.52;
+      const midY = -39.5 + liftY * 0.5 + waveA * 0.65;
+      const endX = -6 - tailLen;
+      const endY = -36 + liftY + waveB;
+
+      const tailGrad = ctx.createLinearGradient(-6, -41, endX, endY);
+      tailGrad.addColorStop(0, '#eab03e');
+      tailGrad.addColorStop(1, '#d38a24');
+
+      ctx.fillStyle = tailGrad;
       ctx.beginPath();
-      ctx.moveTo(-6, -41);
-      ctx.quadraticCurveTo(
-        -6 - tailLen * 0.55,
-        -40 + liftY * 0.5 + flutter * 0.5,
-        -6 - tailLen,
-        -37 + liftY + flutter
-      );
-      ctx.lineTo(-6 - tailLen + 2, -32 + liftY + flutter);
-      ctx.quadraticCurveTo(
-        -6 - tailLen * 0.5,
-        -35 + liftY * 0.5 + flutter * 0.4,
-        -6,
-        -37
-      );
+      ctx.moveTo(-6, -41.5);
+      ctx.quadraticCurveTo(midX, midY - 1.5, endX, endY - 2);
+      ctx.lineTo(endX + 2.5, endY + 3.2);
+      ctx.quadraticCurveTo(midX, midY + 3.5, -6, -36.5);
       ctx.closePath();
       ctx.fill();
+
+      // Woven stripe near scarf tip
+      ctx.strokeStyle = '#9e3222';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(endX + 3.5, endY - 1.5);
+      ctx.lineTo(endX + 4.8, endY + 2.6);
+      ctx.stroke();
     }
 
-    _drawArm(ctx, shoulderX, shoulderY, angle, sleeveColor, mittenColor) {
+    _drawArm(ctx, shoulderX, shoulderY, shoulderAngle, elbowBend, upperColor, lowerColor, mittenColor) {
       ctx.save();
       ctx.translate(shoulderX, shoulderY);
-      ctx.rotate(angle);
+      ctx.rotate(shoulderAngle);
 
-      // Sleeve
-      ctx.fillStyle = sleeveColor;
-      this._roundRect(ctx, -3.5, 0, 7, 13, 3.2);
+      // Upper sleeve
+      ctx.fillStyle = upperColor;
+      this._roundRect(ctx, -3.4, -1, 6.8, 8.2, 3);
+      ctx.fill();
+
+      // Elbow joint -> forearm + fur cuff + mitten
+      ctx.translate(0, 6.5);
+      ctx.rotate(elbowBend);
+
+      ctx.fillStyle = lowerColor;
+      this._roundRect(ctx, -3.1, -0.5, 6.2, 6.8, 2.6);
       ctx.fill();
 
       // Fur cuff
-      ctx.fillStyle = '#efe6d5';
-      this._roundRect(ctx, -3.8, 10.5, 7.6, 3, 1.5);
+      ctx.fillStyle = '#f2eadc';
+      this._roundRect(ctx, -3.7, 4.8, 7.4, 3, 1.5);
       ctx.fill();
 
-      // Insulated mitten
+      // Insulated mitten + thumb
       ctx.fillStyle = mittenColor;
       ctx.beginPath();
-      ctx.arc(0, 15.5, 4, 0, Math.PI * 2);
+      ctx.arc(0, 9.6, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(2.8, 8.6, 1.7, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
+    }
+
+    _lerp(a, b, t) {
+      return a + (b - a) * t;
     }
 
     _roundRect(ctx, x, y, w, h, r) {

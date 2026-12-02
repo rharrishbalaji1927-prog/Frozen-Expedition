@@ -1,7 +1,8 @@
 /**
- * PlayerSystem for Phase 02.
+ * PlayerSystem for Phases 02-04.
  * Handles responsive horizontal acceleration/deceleration, gravity, controlled jump height,
- * ground-only jumping, movement state transitions, snow particles, and chasm safety respawn.
+ * ground-only jumping, movement-synced animation state & pose smoothing, snow particles,
+ * and chasm safety respawn.
  */
 (function (global) {
   'use strict';
@@ -33,7 +34,8 @@
         state: 'idle',
         animTime: 0,
         runCycle: 0,
-        stepDustTimer: 0
+        stepDustTimer: 0,
+        anim: this.renderer.createAnimState(1)
       };
     }
 
@@ -57,6 +59,8 @@
       this.player.state = 'idle';
       this.player.animTime = 0;
       this.player.runCycle = 0;
+      this.player.stepDustTimer = 0;
+      this.player.anim = this.renderer.createAnimState(1);
     }
 
     update(dt, gameState) {
@@ -67,6 +71,7 @@
 
       const p = this.player;
       p.animTime += dt;
+      const preImpactVy = p.vy;
 
       // 1. Horizontal input with smooth acceleration & deceleration
       const axis = input ? input.getHorizontalAxis() : 0;
@@ -83,9 +88,11 @@
       }
 
       // 2. Ground-only jump + variable jump height on early release
+      let justJumped = false;
       if (input && input.justPressed('jump') && p.isGrounded) {
         p.vy = PLAYER_CONFIG.JUMP_VELOCITY;
         p.isGrounded = false;
+        justJumped = true;
         this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 7, 1);
       }
 
@@ -127,22 +134,39 @@
         }
       }
 
-      // 6. Update animation state machine
+      // 6. Update movement-synchronized animation state machine
       const prevState = p.state;
       if (!p.isGrounded) {
         p.state = p.vy < 0 ? 'jumping' : 'falling';
+        p.stepDustTimer = 0;
       } else if (Math.abs(p.vx) > 18) {
         p.state = 'running';
-        p.runCycle += (Math.abs(p.vx) / PLAYER_CONFIG.MAX_RUN_SPEED) * dt * 13;
-        p.stepDustTimer += dt;
-        if (p.stepDustTimer >= 0.16) {
-          p.stepDustTimer = 0;
-          this._spawnSnowBurst(p.x + p.width * 0.5 - p.facing * 6, p.y + p.height, 3, 0.65);
+        // Synchronize stride frequency directly with horizontal travel distance
+        const strideRadiansPerPx = 0.041;
+        const prevSin = Math.sin(p.runCycle);
+        p.runCycle += Math.abs(p.vx) * strideRadiansPerPx * dt;
+        const currSin = Math.sin(p.runCycle);
+
+        // Emit subtle footstep snow dust on stride zero-crossings
+        if (prevSin * currSin <= 0 && Math.abs(p.vx) > 95) {
+          this._spawnSnowBurst(
+            p.x + p.width * 0.5 - p.facing * 5,
+            p.y + p.height,
+            3,
+            0.55
+          );
         }
       } else {
         p.state = 'idle';
         p.stepDustTimer = 0;
       }
+
+      // 7. Update smooth animation pose blending, squash/stretch, scarf & backpack physics
+      this.renderer.updateAnim(p, dt, {
+        justJumped,
+        justLanded: result.landed,
+        impactSpeed: preImpactVy
+      });
 
       this._updateParticles(dt);
 
