@@ -33,6 +33,22 @@
       return this.levels;
     }
 
+    getCurrentLevelInfo() {
+      return this.levels[this.activeLevelIndex] || this.levels[0];
+    }
+
+    getNextLevelInfo() {
+      return this.hasNextLevel() ? this.levels[this.activeLevelIndex + 1] : null;
+    }
+
+    hasNextLevel() {
+      return this.activeLevelIndex + 1 < this.levels.length;
+    }
+
+    isFinalLevel() {
+      return !this.hasNextLevel();
+    }
+
     getLevelWidth() {
       return this.levelData ? this.levelData.width : 3600;
     }
@@ -54,8 +70,13 @@
     }
 
     loadLevel(index) {
+      if (index < 0 || index >= this.levels.length) {
+        return false;
+      }
+
+      const { EVENTS } = FrozenExpedition.Config;
       this.activeLevelIndex = index;
-      this.levelData = this._buildLevelOneSection();
+      this.levelData = this._buildLevelData(index);
       this.crystals = this.levelData.crystals.map((c, idx) => ({
         id: idx + 1,
         x: c.x,
@@ -94,10 +115,42 @@
       }
 
       if (this.context && this.context.gameState) {
+        this.context.gameState.currentLevelId = this.levelData.id;
         this.context.gameState.totalCrystals = this.crystals.length;
         this.context.gameState.crystalsCollected = 0;
         this.context.gameState.levelProgress = 0;
       }
+
+      if (this.context && this.context.eventBus) {
+        this.context.eventBus.emit(EVENTS.LEVEL_CHANGED, {
+          levelIndex: this.activeLevelIndex,
+          levelId: this.levelData.id,
+          levelName: this.levelData.name,
+          totalLevels: this.levels.length
+        });
+      }
+
+      return true;
+    }
+
+    loadNextLevel() {
+      if (!this.hasNextLevel()) {
+        return false;
+      }
+      return this.loadLevel(this.activeLevelIndex + 1);
+    }
+
+    _buildLevelData(index) {
+      if (index === 0) {
+        return this._buildLevelOneSection();
+      }
+      const meta = this.levels[index] || this.levels[0];
+      const base = this._buildLevelOneSection();
+      return Object.assign(base, {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name
+      });
     }
 
     _buildLevelOneSection() {
@@ -182,6 +235,37 @@
 
         signpost: { x: 205, y: groundY },
 
+        // Non-blocking visual landmarks for Phase 05 environmental storytelling
+        landmarks: [
+          { type: 'supply_camp', x: 74, y: groundY },
+          { type: 'lantern_post', x: 172, y: groundY },
+          { type: 'stone_cairn', x: 690, y: groundY },
+          { type: 'ice_cluster', x: 1028, y: groundY, scale: 1.05 },
+          { type: 'ice_cluster', x: 1685, y: groundY, scale: 0.92 },
+          { type: 'camp_fire_ring', x: 2475, y: groundY },
+          { type: 'ice_cluster', x: 2660, y: groundY, scale: 1.15 },
+          { type: 'lantern_post', x: 3185, y: groundY },
+          { type: 'lantern_post', x: 3255, y: groundY }
+        ],
+
+        // Small decorative rocks, frozen reeds, and ice shards along the snowline
+        decorProps: [
+          { type: 'shrub', x: 255, y: groundY, scale: 1.0 },
+          { type: 'rock', x: 385, y: groundY, scale: 0.9 },
+          { type: 'shard', x: 545, y: groundY, scale: 1.0 },
+          { type: 'shrub', x: 760, y: groundY, scale: 0.85 },
+          { type: 'rock', x: 1105, y: groundY, scale: 0.8 },
+          { type: 'shard', x: 1295, y: groundY, scale: 1.1 },
+          { type: 'shrub', x: 1490, y: groundY, scale: 0.95 },
+          { type: 'rock', x: 1745, y: groundY, scale: 0.9 },
+          { type: 'shard', x: 2010, y: groundY, scale: 1.05 },
+          { type: 'shrub', x: 2180, y: groundY, scale: 0.9 },
+          { type: 'rock', x: 2565, y: groundY, scale: 0.85 },
+          { type: 'shard', x: 2775, y: groundY, scale: 1.0 },
+          { type: 'shrub', x: 3015, y: groundY, scale: 1.05 },
+          { type: 'rock', x: 3425, y: groundY, scale: 0.95 }
+        ],
+
         endpoint: {
           x: 3305,
           y: groundY - 134,
@@ -192,7 +276,7 @@
     }
 
     update(dt, gameState) {
-      if (!this.levelData) return;
+      if (!this.levelData || !gameState || !gameState.isPlaying()) return;
 
       const { EVENTS, GAME_STATES } = FrozenExpedition.Config;
       this.animTime += dt;
@@ -273,7 +357,7 @@
         });
       }
 
-      // 3. Endpoint arrival check
+      // 3. Endpoint arrival check (guarded against duplicate triggers)
       const ep = this.levelData.endpoint;
       if (
         !this.endpointReached &&
@@ -283,26 +367,39 @@
         p.y < ep.y + ep.height
       ) {
         this.endpointReached = true;
-        if (gameState) {
-          gameState.levelProgress = 1;
-        }
+        gameState.levelProgress = 1;
+
+        const hasNext = this.hasNextLevel();
+        const nextLevel = this.getNextLevelInfo();
+
         if (this.context.eventBus) {
           this.context.eventBus.emit(EVENTS.LEVEL_PROGRESS, {
             progress: 1,
             levelName: this.levelData.name
           });
-        }
-        if (gameState) {
-          gameState.setStatus(GAME_STATES.LEVEL_COMPLETE);
-        }
-        if (this.context.eventBus) {
           this.context.eventBus.emit(EVENTS.LEVEL_COMPLETED, {
             levelId: this.levelData.id,
+            levelIndex: this.activeLevelIndex,
             levelName: this.levelData.name,
+            isFinalLevel: !hasNext,
+            nextLevelId: nextLevel ? nextLevel.id : null,
+            nextLevelName: nextLevel ? nextLevel.name : null,
             crystalsCollected: this.getCollectedCrystals(),
             totalCrystals: this.crystals.length,
-            timeSeconds: gameState ? gameState.activeSeconds : 0
+            timeSeconds: gameState.activeSeconds
           });
+        }
+
+        if (hasNext) {
+          if (this.context.eventBus) {
+            this.context.eventBus.emit(EVENTS.LEVEL_TRANSITION_STARTED, {
+              fromLevel: this.getCurrentLevelInfo(),
+              toLevel: nextLevel
+            });
+          }
+          gameState.setStatus(GAME_STATES.LEVEL_TRANSITION);
+        } else {
+          gameState.setStatus(GAME_STATES.LEVEL_COMPLETE);
         }
       }
     }

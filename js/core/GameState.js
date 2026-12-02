@@ -92,6 +92,10 @@
       return this.status === FrozenExpedition.Config.GAME_STATES.LEVEL_COMPLETE;
     }
 
+    isTransitioning() {
+      return this.status === FrozenExpedition.Config.GAME_STATES.LEVEL_TRANSITION;
+    }
+
     isGameOver() {
       return this.status === FrozenExpedition.Config.GAME_STATES.GAME_OVER;
     }

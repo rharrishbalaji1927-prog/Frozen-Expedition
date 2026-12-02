@@ -1,6 +1,6 @@
 /**
- * Application entry point for Frozen Expedition (Phase 03).
- * Bootstraps core engine, input, camera, renderers, systems, HUD, and main loop.
+ * Application entry point for Frozen Expedition (Phase 06 – Commit 1).
+ * Bootstraps core engine, input, camera, renderers, systems, HUD, automatic level progression, and main loop.
  */
 (function (global) {
   'use strict';
@@ -8,7 +8,7 @@
   const FrozenExpedition = (global.FrozenExpedition = global.FrozenExpedition || {});
 
   function createApplication() {
-    const { GAME_STATES, GAME_CONFIG, EVENTS } = FrozenExpedition.Config;
+    const { GAME_STATES, GAME_CONFIG, TRANSITION_CONFIG, EVENTS } = FrozenExpedition.Config;
 
     const canvasEl = document.getElementById('game-canvas');
     const viewportEl = document.getElementById('game-viewport');
@@ -36,13 +36,35 @@
 
     const startScreenUI = new FrozenExpedition.StartScreenUI({ eventBus, gameState });
 
-    function resetRun() {
+    const transitionState = {
+      active: false,
+      phase: 'idle',
+      timer: 0,
+      alpha: 0,
+      swapped: false
+    };
+
+    function clearTransition() {
+      transitionState.active = false;
+      transitionState.phase = 'idle';
+      transitionState.timer = 0;
+      transitionState.alpha = 0;
+      transitionState.swapped = false;
+    }
+
+    function resetRun(resetToFirstLevel = false) {
+      clearTransition();
       gameState.resetRunState();
+      if (resetToFirstLevel) {
+        levelSystem.activeLevelIndex = 0;
+      }
       systemRegistry.resetAll();
       inputManager.clear();
       const viewport = canvasManager.getViewport();
       camera.updateViewport(viewport);
       camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
+      const currentLevel = levelSystem.getCurrentLevelInfo();
+      gameHUD.updateLevelLabel(currentLevel.id, currentLevel.name);
       gameHUD.updateCrystals(0, levelSystem.getTotalCrystals());
       gameHUD.updateProgress(0);
       gameHUD.updateSurvival(survivalSystem.getStats());
@@ -50,13 +72,19 @@
     }
 
     function restartLevel() {
-      resetRun();
+      resetRun(false);
+      gameState.setStatus(GAME_STATES.PLAYING);
+      eventBus.emit(EVENTS.GAME_RESTARTED);
+    }
+
+    function restartExpedition() {
+      resetRun(true);
       gameState.setStatus(GAME_STATES.PLAYING);
       eventBus.emit(EVENTS.GAME_RESTARTED);
     }
 
     function returnToTitle() {
-      resetRun();
+      resetRun(true);
       gameState.setStatus(GAME_STATES.START_SCREEN);
       eventBus.emit(EVENTS.RETURN_TO_TITLE);
       startScreenUI.focusPlayButton();
@@ -66,19 +94,73 @@
       eventBus,
       gameState,
       onRestart: restartLevel,
+      onRestartExpedition: restartExpedition,
       onReturnToTitle: returnToTitle,
       onUseItem: (type) => inventorySystem.useItem(type)
     });
 
     // Reset world when Play is clicked from Start Screen
     eventBus.on(EVENTS.GAME_STARTED, () => {
-      resetRun();
+      resetRun(true);
+    });
+
+    // Begin smooth level transition when a non-final level is completed
+    eventBus.on(EVENTS.LEVEL_TRANSITION_STARTED, () => {
+      transitionState.active = true;
+      transitionState.phase = 'fade_out';
+      transitionState.timer = 0;
+      transitionState.alpha = 0;
+      transitionState.swapped = false;
+      inputManager.clear();
     });
 
     // Manage gameplay keyboard capture based on active state
     eventBus.on(EVENTS.STATE_CHANGED, ({ current }) => {
       inputManager.setGameplayCapture(current === GAME_STATES.PLAYING);
     });
+
+    function updateLevelTransition(dt) {
+      if (!transitionState.active) return;
+
+      transitionState.timer += dt;
+
+      if (transitionState.phase === 'fade_out') {
+        transitionState.alpha = Math.min(
+          1,
+          transitionState.timer / Math.max(0.01, TRANSITION_CONFIG.FADE_OUT_SECONDS)
+        );
+        if (transitionState.timer >= TRANSITION_CONFIG.FADE_OUT_SECONDS) {
+          transitionState.phase = 'hold';
+          transitionState.timer = 0;
+          transitionState.alpha = 1;
+
+          if (!transitionState.swapped) {
+            transitionState.swapped = true;
+            if (levelSystem.loadNextLevel()) {
+              playerSystem.reset();
+              const viewport = canvasManager.getViewport();
+              camera.updateViewport(viewport);
+              camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
+            }
+          }
+        }
+      } else if (transitionState.phase === 'hold') {
+        transitionState.alpha = 1;
+        if (transitionState.timer >= TRANSITION_CONFIG.HOLD_SECONDS) {
+          transitionState.phase = 'fade_in';
+          transitionState.timer = 0;
+        }
+      } else if (transitionState.phase === 'fade_in') {
+        transitionState.alpha = Math.max(
+          0,
+          1 - transitionState.timer / Math.max(0.01, TRANSITION_CONFIG.FADE_IN_SECONDS)
+        );
+        if (transitionState.timer >= TRANSITION_CONFIG.FADE_IN_SECONDS) {
+          clearTransition();
+          gameState.setStatus(GAME_STATES.PLAYING);
+        }
+      }
+    }
 
     const gameLoop = new FrozenExpedition.GameLoop(
       (dt) => {
@@ -90,6 +172,9 @@
 
         if (gameState.isStartScreen()) {
           arcticRenderer.update(dt);
+        } else if (gameState.isTransitioning()) {
+          arcticRenderer.update(dt);
+          updateLevelTransition(dt);
         } else if (gameState.isPlaying()) {
           arcticRenderer.update(dt);
           systemRegistry.updateAll(dt, gameState);
@@ -139,6 +224,12 @@
           camera.x,
           horizonY
         );
+
+        // 4. Smooth level-transition fade curtain
+        if (transitionState.active && transitionState.alpha > 0) {
+          ctx.fillStyle = `rgba(6, 19, 34, ${transitionState.alpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, viewport.width, viewport.height);
+        }
       }
     );
 
@@ -179,7 +270,9 @@
       startScreenUI,
       gameHUD,
       gameLoop,
+      transitionState,
       restartLevel,
+      restartExpedition,
       returnToTitle,
       start
     };

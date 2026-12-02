@@ -264,7 +264,7 @@
       <div class="modal-panel">
         <p class="modal-eyebrow">Expedition Halted</p>
         <h2 id="pause-title" class="modal-title">Paused</h2>
-        <p class="modal-subtitle">Level 1 &mdash; Frostbite Outpost</p>
+        <p id="pause-level-label" class="modal-subtitle">Level 1 &mdash; Frostbite Outpost</p>
 
         <div class="modal-actions">
           <button type="button" id="resume-button" class="play-button modal-btn">
@@ -287,6 +287,20 @@
       </div>
     </section>
 
+    <!-- Level Transition Overlay (Phase 06) -->
+    <section
+      id="level-transition-overlay"
+      class="transition-overlay is-hidden"
+      aria-hidden="true"
+      inert
+    >
+      <div class="transition-card">
+        <p id="transition-eyebrow" class="modal-eyebrow">Sector Cleared</p>
+        <h2 id="transition-title" class="transition-title">Whispering Pine Ridge</h2>
+        <p id="transition-subtitle" class="transition-subtitle">Advancing to next Arctic sector&hellip;</p>
+      </div>
+    </section>
+
     <!-- Level Complete Overlay -->
     <section
       id="level-complete-menu"
@@ -297,10 +311,10 @@
       inert
     >
       <div class="modal-panel">
-        <p class="modal-eyebrow">Outpost Beacon Reached</p>
-        <h2 id="complete-title" class="modal-title">Section Complete!</h2>
+        <p id="complete-eyebrow" class="modal-eyebrow">Final Summit Reached</p>
+        <h2 id="complete-title" class="modal-title">Expedition Complete!</h2>
         <p id="complete-summary" class="modal-subtitle">
-          You navigated Frostbite Outpost and reached the expedition beacon.
+          You conquered all five Arctic sectors and reached the Polar Summit beacon.
         </p>
 
         <div class="complete-stats">

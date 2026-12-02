@@ -9,7 +9,7 @@
 
   const GAME_CONFIG = Object.freeze({
     TITLE: 'FROZEN EXPEDITION',
-    CURRENT_PHASE: 3,
+    CURRENT_PHASE: 6,
     TOTAL_PLANNED_PHASES: 20,
     MAX_DELTA_SECONDS: 0.05,
     MAX_DEVICE_PIXEL_RATIO: 2,
@@ -23,8 +23,15 @@
     START_SCREEN: 'start_screen',
     PLAYING: 'playing',
     PAUSED: 'paused',
+    LEVEL_TRANSITION: 'level_transition',
     LEVEL_COMPLETE: 'level_complete',
     GAME_OVER: 'game_over'
+  });
+
+  const TRANSITION_CONFIG = Object.freeze({
+    FADE_OUT_SECONDS: 0.45,
+    HOLD_SECONDS: 0.55,
+    FADE_IN_SECONDS: 0.45
   });
 
   const PLAYER_CONFIG = Object.freeze({
@@ -90,8 +97,7 @@
     SURVIVAL_UPDATED: 'survival:updated',
     LEVEL_PROGRESS: 'level:progress',
     LEVEL_COMPLETED: 'level:completed',
-
-    // Reserved event contracts for future phases (Phases 04-20)
+    LEVEL_TRANSITION_STARTED: 'level:transitionStarted',
     LEVEL_CHANGED: 'level:changed'
   });
 
@@ -148,6 +154,7 @@
   FrozenExpedition.Config = Object.freeze({
     GAME_CONFIG,
     GAME_STATES,
+    TRANSITION_CONFIG,
     PLAYER_CONFIG,
     CAMERA_CONFIG,
     SURVIVAL_CONFIG,

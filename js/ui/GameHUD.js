@@ -18,14 +18,16 @@
      *   onUseItem?: Function
      * }} deps
      */
-    constructor({ eventBus, gameState, onRestart, onReturnToTitle, onUseItem }) {
+    constructor({ eventBus, gameState, onRestart, onRestartExpedition, onReturnToTitle, onUseItem }) {
       this.eventBus = eventBus;
       this.gameState = gameState;
       this.onRestart = onRestart;
+      this.onRestartExpedition = onRestartExpedition || onRestart;
       this.onReturnToTitle = onReturnToTitle;
       this.onUseItem = onUseItem;
 
       this.hudRootEl = document.getElementById('hud-root');
+      this.levelNameLabelEl = document.getElementById('level-name-label');
       this.crystalCountEl = document.getElementById('crystal-count');
       this.progressPctEl = document.getElementById('level-progress-percent');
       this.progressBarEl = document.getElementById('level-progress-bar');
@@ -53,12 +55,21 @@
 
       // Pause menu
       this.pauseMenuEl = document.getElementById('pause-menu');
+      this.pauseLevelLabelEl = document.getElementById('pause-level-label');
       this.resumeButtonEl = document.getElementById('resume-button');
       this.restartButtonEl = document.getElementById('restart-button');
       this.pauseTitleButtonEl = document.getElementById('pause-title-button');
 
+      // Level transition overlay (Phase 06)
+      this.transitionOverlayEl = document.getElementById('level-transition-overlay');
+      this.transitionEyebrowEl = document.getElementById('transition-eyebrow');
+      this.transitionTitleEl = document.getElementById('transition-title');
+      this.transitionSubtitleEl = document.getElementById('transition-subtitle');
+
       // Level complete menu
       this.completeMenuEl = document.getElementById('level-complete-menu');
+      this.completeTitleEl = document.getElementById('complete-title');
+      this.completeSummaryEl = document.getElementById('complete-summary');
       this.completeCrystalsEl = document.getElementById('complete-crystals');
       this.completeTimeEl = document.getElementById('complete-time');
       this.completeRestartBtnEl = document.getElementById('complete-restart-button');
@@ -77,6 +88,7 @@
       this._onPauseClick = () => this.pauseGame();
       this._onResumeClick = () => this.resumeGame();
       this._onRestartClick = () => this.restartGame();
+      this._onRestartExpeditionClick = () => this.restartExpedition();
       this._onTitleClick = () => this.returnToTitle();
       this._onUseFoodClick = () => this._triggerUseItem('food', this.useFoodBtnEl);
       this._onUseMedkitClick = () => this._triggerUseItem('medkit', this.useMedkitBtnEl);
@@ -91,7 +103,7 @@
         [this.resumeButtonEl, this._onResumeClick],
         [this.restartButtonEl, this._onRestartClick],
         [this.pauseTitleButtonEl, this._onTitleClick],
-        [this.completeRestartBtnEl, this._onRestartClick],
+        [this.completeRestartBtnEl, this._onRestartExpeditionClick],
         [this.completeTitleBtnEl, this._onTitleClick],
         [this.gameOverRestartBtnEl, this._onRestartClick],
         [this.gameOverTitleBtnEl, this._onTitleClick],
@@ -126,8 +138,20 @@
         this.updateInventory(counts);
       });
 
+      this.eventBus.on(EVENTS.LEVEL_CHANGED, (info) => {
+        this.updateLevelLabel(info.levelId, info.levelName);
+        this.updateCrystals(0, this.gameState.totalCrystals);
+        this.updateProgress(0);
+      });
+
+      this.eventBus.on(EVENTS.LEVEL_TRANSITION_STARTED, (info) => {
+        this._populateTransition(info);
+      });
+
       this.eventBus.on(EVENTS.LEVEL_COMPLETED, (summary) => {
-        this._populateCompleteSummary(summary);
+        if (summary && summary.isFinalLevel) {
+          this._populateCompleteSummary(summary);
+        }
       });
 
       this.eventBus.on(EVENTS.GAME_OVER, (summary) => {
@@ -193,6 +217,38 @@
         this.onRestart();
       }
       this._announce('Level restarted.');
+    }
+
+    restartExpedition() {
+      if (typeof this.onRestartExpedition === 'function') {
+        this.onRestartExpedition();
+      }
+      this._announce('Expedition restarted from Level 1.');
+    }
+
+    updateLevelLabel(levelId, levelName) {
+      if (this.levelNameLabelEl) {
+        this.levelNameLabelEl.textContent = `Level ${levelId} • ${levelName}`;
+      }
+      if (this.pauseLevelLabelEl) {
+        this.pauseLevelLabelEl.textContent = `Level ${levelId} — ${levelName}`;
+      }
+    }
+
+    _populateTransition(info) {
+      if (!info) return;
+      if (this.transitionEyebrowEl && info.fromLevel) {
+        this.transitionEyebrowEl.textContent = `Level ${info.fromLevel.id} Complete`;
+      }
+      if (this.transitionTitleEl && info.toLevel) {
+        this.transitionTitleEl.textContent = `Level ${info.toLevel.id} • ${info.toLevel.name}`;
+      }
+      if (this.transitionSubtitleEl && info.toLevel) {
+        this.transitionSubtitleEl.textContent = `Entering ${info.toLevel.name}...`;
+      }
+      if (info.fromLevel && info.toLevel) {
+        this._announce(`Level ${info.fromLevel.id} complete. Entering Level ${info.toLevel.id}: ${info.toLevel.name}.`);
+      }
     }
 
     returnToTitle() {
@@ -263,13 +319,20 @@
     }
 
     _populateCompleteSummary(summary) {
+      if (this.completeTitleEl) {
+        this.completeTitleEl.textContent = 'Expedition Complete!';
+      }
+      if (this.completeSummaryEl && summary) {
+        this.completeSummaryEl.textContent =
+          `You conquered ${summary.levelName} and completed all levels of Frozen Expedition.`;
+      }
       if (this.completeCrystalsEl && summary) {
         this.completeCrystalsEl.textContent = `${summary.crystalsCollected} / ${summary.totalCrystals}`;
       }
       if (this.completeTimeEl && summary) {
         this.completeTimeEl.textContent = `${summary.timeSeconds.toFixed(1)}s`;
       }
-      this._announce('Level 1 test section complete!');
+      this._announce('Expedition complete! All levels cleared.');
       if (this.completeRestartBtnEl) {
         this.completeRestartBtnEl.focus();
       }
@@ -296,9 +359,11 @@
       const showHud =
         status === GAME_STATES.PLAYING ||
         status === GAME_STATES.PAUSED ||
+        status === GAME_STATES.LEVEL_TRANSITION ||
         status === GAME_STATES.LEVEL_COMPLETE ||
         status === GAME_STATES.GAME_OVER;
       const showPause = status === GAME_STATES.PAUSED;
+      const showTransition = status === GAME_STATES.LEVEL_TRANSITION;
       const showComplete = status === GAME_STATES.LEVEL_COMPLETE;
       const showGameOver = status === GAME_STATES.GAME_OVER;
 
@@ -307,6 +372,7 @@
       }
 
       this._toggleOverlay(this.pauseMenuEl, showPause);
+      this._toggleOverlay(this.transitionOverlayEl, showTransition);
       this._toggleOverlay(this.completeMenuEl, showComplete);
       this._toggleOverlay(this.gameOverMenuEl, showGameOver);
     }
@@ -334,7 +400,7 @@
         [this.resumeButtonEl, this._onResumeClick],
         [this.restartButtonEl, this._onRestartClick],
         [this.pauseTitleButtonEl, this._onTitleClick],
-        [this.completeRestartBtnEl, this._onRestartClick],
+        [this.completeRestartBtnEl, this._onRestartExpeditionClick],
         [this.completeTitleBtnEl, this._onTitleClick],
         [this.gameOverRestartBtnEl, this._onRestartClick],
         [this.gameOverTitleBtnEl, this._onTitleClick],

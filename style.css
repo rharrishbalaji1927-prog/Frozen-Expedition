@@ -413,6 +413,54 @@ body {
   border-color: rgba(255, 133, 143, 0.38);
 }
 
+/* Smooth Level Transition Curtain (Phase 06) */
+.transition-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: rgba(5, 16, 30, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 380ms ease, visibility 380ms ease;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.transition-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.transition-card {
+  width: min(100%, 30rem);
+  padding: 2rem 2.25rem;
+  border-radius: 1.15rem;
+  border: 1px solid var(--ice-border);
+  background: linear-gradient(165deg, rgba(16, 44, 74, 0.92), rgba(7, 21, 38, 0.95));
+  box-shadow: 0 24px 64px rgba(2, 8, 18, 0.72);
+  text-align: center;
+}
+
+.transition-title {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.15rem + 1.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.transition-subtitle {
+  margin: 0.65rem 0 0;
+  font-size: 0.94rem;
+  color: rgba(206, 236, 255, 0.86);
+}
+
 .hud-top-bar {
   display: flex;
   align-items: center;
