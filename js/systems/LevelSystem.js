@@ -381,15 +381,30 @@
       for (const seg of this.levelData.groundSegments) {
         // Subsurface permafrost cliff face
         const earthGrad = ctx.createLinearGradient(0, seg.y, 0, seg.y + seg.height);
-        earthGrad.addColorStop(0, P.groundSubsurface);
+        earthGrad.addColorStop(0, '#345d80');
+        earthGrad.addColorStop(0.28, P.groundSubsurface);
         earthGrad.addColorStop(1, P.groundDeep);
         ctx.fillStyle = earthGrad;
         ctx.fillRect(seg.x, seg.y + 12, seg.width, seg.height);
 
-        // Chasm side shading
-        ctx.fillStyle = 'rgba(11, 28, 44, 0.35)';
-        ctx.fillRect(seg.x, seg.y + 12, 10, seg.height);
-        ctx.fillRect(seg.x + seg.width - 10, seg.y + 12, 10, seg.height);
+        // Permafrost rock strata & frozen ice veins
+        ctx.fillStyle = 'rgba(130, 194, 232, 0.14)';
+        ctx.fillRect(seg.x + 8, seg.y + 42, seg.width - 16, 8);
+        ctx.fillStyle = 'rgba(12, 28, 44, 0.24)';
+        ctx.fillRect(seg.x + 10, seg.y + 78, seg.width - 20, 12);
+
+        // Chasm cliff-edge shading
+        ctx.fillStyle = 'rgba(11, 28, 44, 0.38)';
+        ctx.fillRect(seg.x, seg.y + 12, 12, seg.height);
+        ctx.fillRect(seg.x + seg.width - 12, seg.y + 12, 12, seg.height);
+
+        // Hanging icicles along chasm edges
+        if (seg.x > 0) {
+          this._drawEdgeIcicles(ctx, seg.x + 4, seg.y + 18, 3);
+        }
+        if (seg.x + seg.width < this.levelData.width) {
+          this._drawEdgeIcicles(ctx, seg.x + seg.width - 24, seg.y + 18, 3);
+        }
 
         // Top snow blanket
         const snowGrad = ctx.createLinearGradient(0, seg.y, 0, seg.y + 24);
@@ -415,8 +430,15 @@
         ctx.closePath();
         ctx.fill();
 
-        // Crisp top specular rim
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        // Subtle snow-crust contour shadow & specular rim
+        ctx.strokeStyle = 'rgba(145, 198, 232, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(seg.x + 14, seg.y + 9);
+        ctx.lineTo(seg.x + seg.width - 14, seg.y + 9);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(seg.x + 6, seg.y + 1);
@@ -425,7 +447,21 @@
       }
     }
 
-    _renderPlatforms(ctx) {
+    _drawEdgeIcicles(ctx, startX, startY, count) {
+      for (let i = 0; i < count; i += 1) {
+        const ix = startX + i * 8;
+        const ih = 11 + ((i * 7) % 10);
+        ctx.fillStyle = 'rgba(176, 232, 255, 0.78)';
+        ctx.beginPath();
+        ctx.moveTo(ix, startY);
+        ctx.lineTo(ix + 6, startY);
+        ctx.lineTo(ix + 3, startY + ih);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    _renderPlatforms(ctx, viewLeft, viewRight) {
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
 
       for (const plat of this.levelData.platforms) {
@@ -443,6 +479,16 @@
         ctx.closePath();
         ctx.fill();
 
+        // Faceted ice shine
+        ctx.fillStyle = 'rgba(210, 246, 255, 0.3)';
+        ctx.beginPath();
+        ctx.moveTo(plat.x + 16, plat.y + 9);
+        ctx.lineTo(plat.x + 44, plat.y + 9);
+        ctx.lineTo(plat.x + 34, plat.y + plat.height);
+        ctx.lineTo(plat.x + 14, plat.y + plat.height);
+        ctx.closePath();
+        ctx.fill();
+
         // Snow top crust
         ctx.fillStyle = P.groundFront;
         ctx.beginPath();
@@ -452,7 +498,7 @@
         ctx.fill();
 
         // Rim highlight
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(plat.x + 6, plat.y + 1.5);
@@ -466,7 +512,7 @@
         if (obs.type === 'ice_pillar') {
           // Translucent jagged ice block
           const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.width, obs.y + obs.height);
-          grad.addColorStop(0, '#a3ebff');
+          grad.addColorStop(0, '#b5f0ff');
           grad.addColorStop(0.55, '#4da8d8');
           grad.addColorStop(1, '#23597e');
 
@@ -482,13 +528,19 @@
           ctx.fill();
 
           // Ice facet highlight
-          ctx.fillStyle = 'rgba(235, 251, 255, 0.45)';
+          ctx.fillStyle = 'rgba(235, 251, 255, 0.48)';
           ctx.beginPath();
           ctx.moveTo(obs.x + obs.width * 0.25, obs.y);
           ctx.lineTo(obs.x + obs.width * 0.56, obs.y + 3);
           ctx.lineTo(obs.x + obs.width * 0.42, obs.y + obs.height);
           ctx.lineTo(obs.x + obs.width * 0.14, obs.y + obs.height);
           ctx.closePath();
+          ctx.fill();
+
+          // Snow drift mound at base
+          ctx.fillStyle = '#eef8ff';
+          ctx.beginPath();
+          ctx.ellipse(obs.x + obs.width * 0.5, obs.y + obs.height, obs.width * 0.58, 5.5, 0, Math.PI, Math.PI * 2);
           ctx.fill();
 
           ctx.strokeStyle = 'rgba(218, 246, 255, 0.75)';
@@ -503,6 +555,16 @@
           ctx.lineTo(obs.x + obs.width * 0.38, obs.y);
           ctx.lineTo(obs.x + obs.width * 0.82, obs.y + 6);
           ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+          ctx.closePath();
+          ctx.fill();
+
+          // Chiseled rock highlight face
+          ctx.fillStyle = '#486b88';
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.width * 0.38, obs.y);
+          ctx.lineTo(obs.x + obs.width * 0.82, obs.y + 6);
+          ctx.lineTo(obs.x + obs.width * 0.65, obs.y + obs.height);
+          ctx.lineTo(obs.x + obs.width * 0.3, obs.y + obs.height);
           ctx.closePath();
           ctx.fill();
 
