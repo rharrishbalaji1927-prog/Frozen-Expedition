@@ -314,8 +314,9 @@
         ],
 
         enemies: [
-          { type: 'frost_crawler', x: 2260, y: groundY - 32, minX: 2120, maxX: 2515, dir: -1 },
-          { type: 'ice_sentinel', x: 3110, y: groundY - 134, minX: 2940, maxX: 3300, dir: -1 }
+          { type: 'frost_crawler', x: 2260, y: groundY - 32, minX: 2110, maxX: 2520, dir: -1 },
+          { type: 'ice_sentinel', x: 3110, y: groundY - 134, minX: 2940, maxX: 3300, dir: -1, fireMode: 'single' },
+          { type: 'frost_crawler', x: 3500, y: groundY - 32, minX: 3425, maxX: 3720, dir: -1 }
         ],
 
         crystals: [
@@ -427,9 +428,9 @@
         ],
 
         enemies: [
-          { type: 'frost_crawler', x: 1810, y: groundY - 32, minX: 1695, maxX: 1965, dir: -1 },
+          { type: 'frost_crawler', x: 1810, y: groundY - 32, minX: 1315, maxX: 1945, dir: -1 },
           { type: 'storm_wraith', x: 2610, y: groundY - 210, minX: 2490, maxX: 2820, dir: 1 },
-          { type: 'ice_sentinel', x: 3000, y: 205, minX: 2890, maxX: 3100, dir: -1 }
+          { type: 'ice_sentinel', x: 3000, y: 205, minX: 2890, maxX: 3100, dir: -1, fireMode: 'spread' }
         ],
 
         switches: [
@@ -551,10 +552,11 @@
         ],
 
         enemies: [
-          { type: 'frost_crawler', x: 2630, y: groundY - 32, minX: 2585, maxX: 2745, dir: -1 },
-          { type: 'frost_crawler', x: 3040, y: groundY - 32, minX: 2880, maxX: 3275, dir: 1 },
-          { type: 'ice_sentinel', x: 3030, y: 205, minX: 2890, maxX: 3250, dir: -1 },
-          { type: 'storm_wraith', x: 3740, y: groundY - 210, minX: 3650, maxX: 3980, dir: 1 }
+          { type: 'frost_crawler', x: 2630, y: groundY - 32, minX: 2580, maxX: 2920, dir: -1 },
+          { type: 'frost_crawler', x: 3040, y: groundY - 32, minX: 2880, maxX: 3275, dir: 1, groupId: 'l4_gate_b' },
+          { type: 'ice_sentinel', x: 3030, y: 205, minX: 2890, maxX: 3250, dir: -1, fireMode: 'spread', groupId: 'l4_gate_b' },
+          { type: 'storm_wraith', x: 3740, y: groundY - 210, minX: 3650, maxX: 3980, dir: 1, dropFrostShard: true, groupId: 'l4_ridge' },
+          { type: 'frost_crawler', x: 4040, y: groundY - 32, minX: 3925, maxX: 4160, dir: -1, groupId: 'l4_ridge' }
         ],
 
         // Blizzard headwind zones pushing left & draining warmth faster
@@ -687,10 +689,11 @@
 
         enemies: [
           { type: 'frost_crawler', x: 265, y: groundY - 32, minX: 215, maxX: 375, dir: 1 },
-          { type: 'frost_crawler', x: 1860, y: groundY - 32, minX: 1755, maxX: 2155, dir: -1 },
-          { type: 'ice_sentinel', x: 1960, y: 195, minX: 1825, maxX: 2130, dir: -1 },
-          { type: 'storm_wraith', x: 3240, y: groundY - 215, minX: 3150, maxX: 3425, dir: 1 },
-          { type: 'ice_sentinel', x: 3610, y: 245, minX: 3510, maxX: 3790, dir: -1 }
+          { type: 'frost_crawler', x: 1860, y: groundY - 32, minX: 1540, maxX: 2155, dir: -1, groupId: 'l5_tower' },
+          { type: 'ice_sentinel', x: 1960, y: 195, minX: 1825, maxX: 2130, dir: -1, fireMode: 'burst', groupId: 'l5_tower' },
+          { type: 'frost_crawler', x: 3250, y: groundY - 32, minX: 3145, maxX: 3425, dir: -1, groupId: 'l5_summit' },
+          { type: 'storm_wraith', x: 3240, y: groundY - 215, minX: 3145, maxX: 3425, dir: 1, dropFrostShard: true, groupId: 'l5_summit' },
+          { type: 'ice_sentinel', x: 3610, y: 245, minX: 3510, maxX: 3790, dir: -1, fireMode: 'fan', groupId: 'l5_summit' }
         ],
 
         windZones: [
@@ -794,7 +797,7 @@
 
         // Gentle beginner Arctic stalker introduction on the final open ground stretch
         enemies: [
-          { type: 'frost_crawler', x: 2680, y: groundY - 32, minX: 2540, maxX: 2870, dir: -1, allowLunge: false }
+          { type: 'frost_crawler', x: 2680, y: groundY - 32, minX: 2540, maxX: 2870, dir: -1, allowLunge: false, allowJump: false, allowPounce: false }
         ],
 
         // 12 Collectible Ice Crystals along jump arcs and elevated ridges

@@ -287,6 +287,9 @@
         projectileSpeed: 285,
         projectileRadius: 7,
         projectileDamage: 16,
+        spreadAngle: 0.16,
+        fanAngle: 0.21,
+        burstDelay: 0.18,
         contactDamage: 18,
         knockbackVx: 210,
         knockbackVy: -265
@@ -302,9 +305,23 @@
         attackDuration: 0.58,
         recoverDuration: 0.95,
         damage: 20,
+        shardSpeed: 260,
+        shardDamage: 14,
         knockbackVx: 240,
         knockbackVy: -290
       })
+    }),
+    ENVIRONMENT: Object.freeze({
+      GRAVITY: 1380,
+      MAX_FALL_SPEED: 760,
+      GROUND_ACCEL: 1950,
+      GROUND_DECEL: 2200,
+      ICE_ACCEL_MULT: 0.42,
+      ICE_DECEL_MULT: 0.22,
+      ICE_SPEED_BOOST: 1.12,
+      CRAWLER_JUMP_VY: -495,
+      POUNCE_VY: -410,
+      WIND_DRIFT_MULT: 0.45
     }),
     LEVEL_SCALING: Object.freeze({
       1: Object.freeze({ speedMult: 0.82, aggressionMult: 0.84, cooldownMult: 1.25, damageMult: 0.85 }),
