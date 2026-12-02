@@ -52,6 +52,7 @@
       let hitWall = false;
       let hitCeiling = false;
       let groundedThisFrame = false;
+      let groundCollider = null;
 
       for (let step = 0; step < subSteps; step += 1) {
         // 1. Horizontal movement & solid wall resolution
@@ -68,7 +69,7 @@
         }
 
         for (const box of this.colliders) {
-          if (!this._overlaps(entity, box)) continue;
+          if (box.disabled || !this._overlaps(entity, box)) continue;
           if (stepDx > 0) {
             entity.x = box.x - entity.width;
             entity.vx = 0;
@@ -84,11 +85,12 @@
         entity.y += stepDy;
 
         for (const box of this.colliders) {
-          if (!this._overlaps(entity, box)) continue;
+          if (box.disabled || !this._overlaps(entity, box)) continue;
           if (stepDy >= 0) {
             entity.y = box.y - entity.height;
             entity.vy = 0;
             groundedThisFrame = true;
+            groundCollider = box;
           } else if (stepDy < 0) {
             entity.y = box.y + box.height;
             entity.vy = 0;
@@ -98,6 +100,8 @@
       }
 
       entity.isGrounded = groundedThisFrame;
+      entity.groundCollider = groundCollider;
+      entity.onIce = Boolean(groundCollider && groundCollider.surface === 'ice');
 
       const landed = !wasGrounded && entity.isGrounded;
       if ((landed || hitWall || hitCeiling) && this.context && this.context.eventBus) {
@@ -108,7 +112,7 @@
         });
       }
 
-      return { landed, hitWall, hitCeiling };
+      return { landed, hitWall, hitCeiling, groundCollider };
     }
 
     _overlaps(a, b) {

@@ -538,6 +538,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-progress__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.hud-timer {
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 232, 255, 0.28);
+  background: rgba(14, 42, 68, 0.72);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--frost-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-timer.is-low-time {
+  border-color: rgba(255, 118, 128, 0.72);
+  background: rgba(130, 24, 38, 0.78);
+  color: #ffd6da;
+}
+
 .progress-track {
   position: relative;
   height: 8px;

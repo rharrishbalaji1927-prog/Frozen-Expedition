@@ -31,6 +31,11 @@
         vy: 0,
         facing: 1,
         isGrounded: false,
+        onIce: false,
+        groundCollider: null,
+        invulnTimer: 0,
+        windForceX: 0,
+        inWindZone: false,
         state: 'idle',
         animTime: 0,
         runCycle: 0,
@@ -56,6 +61,11 @@
       this.player.vy = 0;
       this.player.facing = 1;
       this.player.isGrounded = false;
+      this.player.onIce = false;
+      this.player.groundCollider = null;
+      this.player.invulnTimer = 0;
+      this.player.windForceX = 0;
+      this.player.inWindZone = false;
       this.player.state = 'idle';
       this.player.animTime = 0;
       this.player.runCycle = 0;
@@ -71,13 +81,31 @@
 
       const p = this.player;
       p.animTime += dt;
+      p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       const preImpactVy = p.vy;
 
-      // 1. Horizontal input with smooth acceleration & deceleration
+      // Carry player smoothly when standing on a moving platform
+      if (p.isGrounded && p.groundCollider && (p.groundCollider.dx || p.groundCollider.dy)) {
+        p.x += p.groundCollider.dx || 0;
+        p.y += p.groundCollider.dy || 0;
+        if (levelSystem) {
+          p.x = Math.max(0, Math.min(levelSystem.getLevelWidth() - p.width, p.x));
+        }
+      }
+
+      // 1. Horizontal input with smooth acceleration & deceleration (slippery on ice)
       const axis = input ? input.getHorizontalAxis() : 0;
       const targetVx = axis * PLAYER_CONFIG.MAX_RUN_SPEED;
-      const accel = p.isGrounded ? PLAYER_CONFIG.GROUND_ACCEL : PLAYER_CONFIG.AIR_ACCEL;
-      const decel = p.isGrounded ? PLAYER_CONFIG.GROUND_DECEL : PLAYER_CONFIG.AIR_DECEL;
+      let accel = PLAYER_CONFIG.AIR_ACCEL;
+      let decel = PLAYER_CONFIG.AIR_DECEL;
+      if (p.isGrounded) {
+        accel = p.onIce
+          ? PLAYER_CONFIG.GROUND_ACCEL * PLAYER_CONFIG.ICE_ACCEL_MULTIPLIER
+          : PLAYER_CONFIG.GROUND_ACCEL;
+        decel = p.onIce
+          ? PLAYER_CONFIG.GROUND_DECEL * PLAYER_CONFIG.ICE_DECEL_MULTIPLIER
+          : PLAYER_CONFIG.GROUND_DECEL;
+      }
 
       if (axis !== 0) {
         p.facing = axis;
@@ -85,6 +113,14 @@
         p.vx = this._moveToward(p.vx, targetVx, rate * dt);
       } else {
         p.vx = this._moveToward(p.vx, 0, decel * dt);
+      }
+
+      if (p.windForceX) {
+        p.vx = Math.max(
+          -PLAYER_CONFIG.MAX_RUN_SPEED * 1.15,
+          Math.min(PLAYER_CONFIG.MAX_RUN_SPEED * 1.15, p.vx + p.windForceX * dt)
+        );
+        p.windForceX = 0;
       }
 
       // 2. Ground-only jump + variable jump height on early release
@@ -187,6 +223,41 @@
           state: p.state
         });
       }
+    }
+
+    /**
+     * Apply hazard damage with brief invulnerability grace and optional knockback.
+     * @param {number} damage
+     * @param {string} cause
+     * @param {number} [knockbackVx=0]
+     * @param {number} [knockbackVy=-260]
+     * @returns {boolean}
+     */
+    hitHazard(damage, cause, knockbackVx = 0, knockbackVy = -260) {
+      const p = this.player;
+      if (p.invulnTimer > 0 || damage <= 0) {
+        return false;
+      }
+
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      p.invulnTimer = PLAYER_CONFIG.HAZARD_INVULN_SECONDS;
+      if (knockbackVx) {
+        p.vx = knockbackVx;
+      }
+      if (knockbackVy) {
+        p.vy = knockbackVy;
+        p.isGrounded = false;
+      }
+      this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height * 0.6, 10, 1.2);
+
+      const survivalSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('SurvivalSystem')
+          : null;
+      if (survivalSystem) {
+        survivalSystem.applyDamage(damage, cause);
+      }
+      return true;
     }
 
     render(ctx, _viewport) {

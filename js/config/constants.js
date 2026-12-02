@@ -40,13 +40,16 @@
     MAX_RUN_SPEED: 340,
     GROUND_ACCEL: 2400,
     GROUND_DECEL: 2800,
+    ICE_ACCEL_MULTIPLIER: 0.42,
+    ICE_DECEL_MULTIPLIER: 0.14,
     AIR_ACCEL: 1650,
     AIR_DECEL: 750,
     JUMP_VELOCITY: -660,
     JUMP_CUT_MULTIPLIER: 0.48,
     GRAVITY: 1520,
     FALL_GRAVITY_MULTIPLIER: 1.18,
-    MAX_FALL_SPEED: 920
+    MAX_FALL_SPEED: 920,
+    HAZARD_INVULN_SECONDS: 0.9
   });
 
   const CAMERA_CONFIG = Object.freeze({
@@ -96,21 +99,21 @@
     INVENTORY_UPDATED: 'inventory:updated',
     SURVIVAL_UPDATED: 'survival:updated',
     LEVEL_PROGRESS: 'level:progress',
+    LEVEL_TIMER_UPDATED: 'level:timerUpdated',
     LEVEL_COMPLETED: 'level:completed',
     LEVEL_TRANSITION_STARTED: 'level:transitionStarted',
     LEVEL_CHANGED: 'level:changed'
   });
 
   /**
-   * Five-level progression manifest.
-   * Level 1 test section is playable in Phases 02-03; Levels 2-5 are reserved for future phases.
+   * Five-level progression manifest with progressively tighter expedition time limits.
    */
   const LEVEL_MANIFEST = Object.freeze([
-    { id: 1, key: 'frost_outpost', name: 'Frostbite Outpost' },
-    { id: 2, key: 'pine_ridge', name: 'Whispering Pine Ridge' },
-    { id: 3, key: 'glacial_crevasse', name: 'Glacial Crevasse' },
-    { id: 4, key: 'blizzard_pass', name: 'Blizzard Pass' },
-    { id: 5, key: 'polar_summit', name: 'Polar Summit' }
+    { id: 1, key: 'frost_outpost', name: 'Frostbite Outpost', timeLimit: 120 },
+    { id: 2, key: 'pine_ridge', name: 'Whispering Pine Ridge', timeLimit: 95 },
+    { id: 3, key: 'glacial_crevasse', name: 'Glacial Crevasse', timeLimit: 80 },
+    { id: 4, key: 'blizzard_pass', name: 'Blizzard Pass', timeLimit: 70 },
+    { id: 5, key: 'polar_summit', name: 'Polar Summit', timeLimit: 60 }
   ]);
 
   const ARCTIC_PALETTE = Object.freeze({

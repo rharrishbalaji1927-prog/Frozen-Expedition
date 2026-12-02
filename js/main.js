@@ -67,6 +67,7 @@
       gameHUD.updateLevelLabel(currentLevel.id, currentLevel.name);
       gameHUD.updateCrystals(0, levelSystem.getTotalCrystals());
       gameHUD.updateProgress(0);
+      gameHUD.updateTimer(gameState.levelTimeRemaining);
       gameHUD.updateSurvival(survivalSystem.getStats());
       gameHUD.updateInventory(inventorySystem.getAllCounts());
     }

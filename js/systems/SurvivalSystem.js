@@ -44,9 +44,23 @@
       if (this.isDead || !gameState || !gameState.isPlaying()) return;
 
       const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      const inWind = Boolean(playerSystem && playerSystem.player.inWindZone);
+      const warmthMult = inWind ? 1.85 : 1;
 
       this.hunger = Math.max(0, this.hunger - SURVIVAL_CONFIG.HUNGER_DECAY_PER_SEC * dt);
-      this.warmth = Math.max(0, this.warmth - SURVIVAL_CONFIG.WARMTH_DECAY_PER_SEC * dt);
+      this.warmth = Math.max(0, this.warmth - SURVIVAL_CONFIG.WARMTH_DECAY_PER_SEC * warmthMult * dt);
+
+      if (gameState.levelTimeRemaining <= 0) {
+        this.applyDamage(
+          SURVIVAL_CONFIG.MAX_HEALTH * 2,
+          'Expedition time expired before reaching the outpost beacon.'
+        );
+        return;
+      }
 
       let healthLoss = 0;
       let cause = '';

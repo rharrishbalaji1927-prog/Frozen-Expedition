@@ -222,6 +222,9 @@
       }
 
       ctx.save();
+      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
       ctx.translate(centerX, bottomY + anim.bodyBob);
       ctx.scale(facing * Math.abs(anim.facingVisual) * anim.scaleX, anim.scaleY);
       ctx.rotate(anim.bodyTilt);

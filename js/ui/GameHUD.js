@@ -28,6 +28,7 @@
 
       this.hudRootEl = document.getElementById('hud-root');
       this.levelNameLabelEl = document.getElementById('level-name-label');
+      this.levelTimerEl = document.getElementById('level-timer');
       this.crystalCountEl = document.getElementById('crystal-count');
       this.progressPctEl = document.getElementById('level-progress-percent');
       this.progressBarEl = document.getElementById('level-progress-bar');
@@ -130,6 +131,10 @@
         this.updateProgress(progress);
       });
 
+      this.eventBus.on(EVENTS.LEVEL_TIMER_UPDATED, ({ remaining }) => {
+        this.updateTimer(remaining);
+      });
+
       this.eventBus.on(EVENTS.SURVIVAL_UPDATED, (stats) => {
         this.updateSurvival(stats);
       });
@@ -160,6 +165,7 @@
 
       this.updateCrystals(0, this.gameState.totalCrystals);
       this.updateProgress(0);
+      this.updateTimer(this.gameState.levelTimeRemaining);
       this.updateSurvival({
         health: this.gameState.survival.health,
         hunger: this.gameState.survival.hunger,
@@ -275,6 +281,15 @@
       if (this.progressBarEl) {
         this.progressBarEl.setAttribute('aria-valuenow', String(pct));
       }
+    }
+
+    updateTimer(remainingSeconds) {
+      if (!this.levelTimerEl) return;
+      const totalSecs = Math.max(0, Math.ceil(remainingSeconds || 0));
+      const mins = Math.floor(totalSecs / 60);
+      const secs = totalSecs % 60;
+      this.levelTimerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      this.levelTimerEl.classList.toggle('is-low-time', totalSecs <= 15);
     }
 
     updateSurvival(stats) {

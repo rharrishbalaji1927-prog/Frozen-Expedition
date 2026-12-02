@@ -21,6 +21,8 @@
       this.crystalsCollected = 0;
       this.totalCrystals = 12;
       this.levelProgress = 0;
+      this.levelTimeLimit = 120;
+      this.levelTimeRemaining = 120;
       this.survival = {
         health: SURVIVAL_CONFIG.MAX_HEALTH,
         hunger: SURVIVAL_CONFIG.MAX_HUNGER,
@@ -59,11 +61,28 @@
      * @param {number} dt
      */
     tick(dt) {
-      const { GAME_STATES } = FrozenExpedition.Config;
+      const { GAME_STATES, EVENTS } = FrozenExpedition.Config;
       this.elapsedSeconds += dt;
       if (this.status === GAME_STATES.PLAYING) {
         this.activeSeconds += dt;
+        if (this.levelTimeRemaining > 0) {
+          this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - dt);
+          this.eventBus.emit(EVENTS.LEVEL_TIMER_UPDATED, {
+            remaining: this.levelTimeRemaining,
+            limit: this.levelTimeLimit
+          });
+        }
       }
+    }
+
+    setLevelTimer(limitSeconds) {
+      const { EVENTS } = FrozenExpedition.Config;
+      this.levelTimeLimit = Math.max(1, limitSeconds || 120);
+      this.levelTimeRemaining = this.levelTimeLimit;
+      this.eventBus.emit(EVENTS.LEVEL_TIMER_UPDATED, {
+        remaining: this.levelTimeRemaining,
+        limit: this.levelTimeLimit
+      });
     }
 
     resetRunState() {
@@ -71,6 +90,7 @@
       this.activeSeconds = 0;
       this.crystalsCollected = 0;
       this.levelProgress = 0;
+      this.levelTimeRemaining = this.levelTimeLimit;
       this.gameOverReason = '';
       this.survival.health = SURVIVAL_CONFIG.MAX_HEALTH;
       this.survival.hunger = SURVIVAL_CONFIG.MAX_HUNGER;

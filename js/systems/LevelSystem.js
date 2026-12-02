@@ -19,6 +19,12 @@
       this.levelData = null;
       this.crystals = [];
       this.pickups = [];
+      this.patrols = [];
+      this.spikes = [];
+      this.fallingIcicles = [];
+      this.windZones = [];
+      this.switches = [];
+      this.gates = [];
       this.sparkleParticles = [];
       this.endpointReached = false;
       this.animTime = 0;
@@ -94,6 +100,80 @@
         collected: false,
         phase: idx * 0.8 + 0.4
       }));
+
+      // Initialize dynamic moving platforms, hazards, and switch/gate puzzles
+      for (const plat of this.levelData.platforms) {
+        plat.baseX = plat.x;
+        plat.baseY = plat.y;
+        plat.dx = 0;
+        plat.dy = 0;
+        plat.disabled = false;
+        plat.crackState = 'intact'; // 'intact' | 'shaking' | 'broken'
+        plat.crackTimer = 0;
+      }
+
+      this.patrols = (this.levelData.patrols || []).map((pt, idx) => ({
+        id: idx + 1,
+        x: pt.x,
+        y: pt.y,
+        width: pt.width || 34,
+        height: pt.height || 30,
+        minX: pt.minX,
+        maxX: pt.maxX,
+        speed: pt.speed || 110,
+        dir: pt.dir || 1,
+        spin: 0
+      }));
+
+      this.spikes = (this.levelData.spikes || []).map((sp) => ({
+        x: sp.x,
+        y: sp.y,
+        width: sp.width,
+        height: sp.height || 20
+      }));
+
+      this.fallingIcicles = (this.levelData.fallingIcicles || []).map((ic, idx) => ({
+        id: idx + 1,
+        x: ic.x,
+        anchorY: ic.y,
+        y: ic.y,
+        width: 18,
+        height: 40,
+        vy: 0,
+        triggerRange: ic.triggerRange || 90,
+        state: 'hanging', // 'hanging' | 'warning' | 'falling' | 'cooldown'
+        timer: 0
+      }));
+
+      this.windZones = (this.levelData.windZones || []).map((wz) => ({
+        x: wz.x,
+        y: wz.y,
+        width: wz.width,
+        height: wz.height,
+        forceX: wz.forceX || -145
+      }));
+
+      this.switches = (this.levelData.switches || []).map((sw) => ({
+        id: sw.id,
+        x: sw.x,
+        y: sw.y,
+        width: 34,
+        height: 16,
+        activated: false
+      }));
+
+      this.gates = (this.levelData.gates || []).map((gt) => ({
+        id: gt.id,
+        x: gt.x,
+        y: gt.y,
+        baseY: gt.y,
+        width: gt.width || 28,
+        height: gt.height || 360,
+        requiresSwitches: gt.requiresSwitches || [],
+        opened: false,
+        disabled: false
+      }));
+
       this.sparkleParticles.length = 0;
       this.endpointReached = false;
       this.animTime = 0;
@@ -106,7 +186,8 @@
         const colliders = [
           ...this.levelData.groundSegments,
           ...this.levelData.platforms,
-          ...this.levelData.obstacles
+          ...this.levelData.obstacles,
+          ...this.gates
         ];
         collisionSystem.setWorldGeometry(colliders, {
           minX: 0,
@@ -119,6 +200,7 @@
         this.context.gameState.totalCrystals = this.crystals.length;
         this.context.gameState.crystalsCollected = 0;
         this.context.gameState.levelProgress = 0;
+        this.context.gameState.setLevelTimer(this.levelData.timeLimit || 120);
       }
 
       if (this.context && this.context.eventBus) {
@@ -141,16 +223,471 @@
     }
 
     _buildLevelData(index) {
-      if (index === 0) {
-        return this._buildLevelOneSection();
-      }
-      const meta = this.levels[index] || this.levels[0];
-      const base = this._buildLevelOneSection();
-      return Object.assign(base, {
+      if (index === 0) return this._buildLevelOneSection();
+      if (index === 1) return this._buildLevelTwoSection();
+      if (index === 2) return this._buildLevelThreeSection();
+      if (index === 3) return this._buildLevelFourSection();
+      return this._buildLevelFiveSection();
+    }
+
+    _buildLevelTwoSection() {
+      const groundY = 562;
+      const meta = this.levels[1];
+      return {
         id: meta.id,
         key: meta.key,
-        name: meta.name
-      });
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 3900,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 780, height: 190, type: 'ground' },
+          // Slippery frozen lake stretch
+          { x: 940, y: groundY, width: 610, height: 190, type: 'ground', surface: 'ice' },
+          { x: 1930, y: groundY, width: 640, height: 190, type: 'ground' },
+          { x: 2745, y: groundY, width: 1155, height: 190, type: 'ground', surface: 'ice' }
+        ],
+
+        platforms: [
+          { x: 760, y: 472, width: 130, height: 24, type: 'platform' },
+          // Horizontal moving ferry platform bridging wide chasm (1550..1930)
+          { x: 1620, y: 486, width: 145, height: 24, type: 'platform', moveAxis: 'x', range: 110, speed: 1.55, phase: 0 },
+          // Higher terraced pine ridge jumps with slippery ice shelf
+          { x: 2100, y: 468, width: 135, height: 24, type: 'platform' },
+          { x: 2295, y: 382, width: 155, height: 24, type: 'platform', surface: 'ice' },
+          // Vertical moving lift
+          { x: 2560, y: 430, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 72, speed: 1.7, phase: 0.8 },
+          { x: 2920, y: 446, width: 160, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3155, y: 368, width: 150, height: 24, type: 'platform' }
+        ],
+
+        obstacles: [
+          { x: 460, y: groundY - 54, width: 54, height: 54, type: 'boulder' },
+          { x: 2040, y: groundY - 72, width: 56, height: 72, type: 'ice_pillar' },
+          { x: 3360, y: groundY - 58, width: 56, height: 58, type: 'ice_pillar' }
+        ],
+
+        // Moving patrol hazards introduced in Level 2
+        patrols: [
+          { x: 1220, y: groundY - 30, minX: 1050, maxX: 1470, speed: 125, dir: 1 },
+          { x: 3020, y: groundY - 30, minX: 2820, maxX: 3290, speed: 145, dir: -1 }
+        ],
+
+        crystals: [
+          { x: 486, y: groundY - 102 },
+          { x: 825, y: 424 },
+          { x: 1160, y: groundY - 56 },
+          { x: 1410, y: groundY - 56 },
+          { x: 1695, y: 436 },
+          { x: 2168, y: 420 },
+          { x: 2372, y: 334 },
+          { x: 2625, y: 340 },
+          { x: 3000, y: 398 },
+          { x: 3230, y: 320 },
+          { x: 3388, y: groundY - 106 },
+          { x: 3530, y: groundY - 56 }
+        ],
+
+        pickups: [
+          { type: 'food', x: 320, y: groundY - 26 },
+          { type: 'wood', x: 640, y: groundY - 26 },
+          { type: 'medkit', x: 2372, y: 354 },
+          { type: 'food', x: 2830, y: groundY - 26 },
+          { type: 'wood', x: 3470, y: groundY - 26 }
+        ],
+
+        worldTrees: [
+          { x: 55, y: groundY, scale: 0.98, depth: 1, phase: 0.2 },
+          { x: 260, y: groundY, scale: 0.85, depth: 0, phase: 1.1 },
+          { x: 690, y: groundY, scale: 0.92, depth: 1, phase: 2.3 },
+          { x: 1995, y: groundY, scale: 0.88, depth: 0, phase: 1.5 },
+          { x: 2480, y: groundY, scale: 1.0, depth: 1, phase: 2.9 },
+          { x: 3770, y: groundY, scale: 1.05, depth: 2, phase: 0.7 }
+        ],
+
+        signpost: { x: 195, y: groundY },
+        landmarks: [
+          { type: 'stone_cairn', x: 590, y: groundY },
+          { type: 'ice_cluster', x: 990, y: groundY, scale: 1.1 },
+          { type: 'lantern_post', x: 1960, y: groundY },
+          { type: 'ice_cluster', x: 2790, y: groundY, scale: 1.0 },
+          { type: 'lantern_post', x: 3550, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shrub', x: 290, y: groundY, scale: 1 },
+          { type: 'shard', x: 1120, y: groundY, scale: 1.1 },
+          { type: 'rock', x: 2150, y: groundY, scale: 0.9 }
+        ],
+
+        endpoint: { x: 3630, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelThreeSection() {
+      const groundY = 562;
+      const meta = this.levels[2];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 4200,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 760, height: 190, type: 'ground' },
+          { x: 1290, y: groundY, width: 700, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2470, y: groundY, width: 760, height: 190, type: 'ground' },
+          { x: 3390, y: groundY, width: 810, height: 190, type: 'ground', surface: 'ice' }
+        ],
+
+        platforms: [
+          // Cracked ice bridge sequence across wide crevasse (760..1290)
+          { x: 830, y: 500, width: 120, height: 24, type: 'cracked_ice' },
+          { x: 1020, y: 454, width: 120, height: 24, type: 'cracked_ice' },
+          // Mid crevasse moving lift & cracked bridge (1990..2470)
+          { x: 2055, y: 492, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 65, speed: 1.85, phase: 0.3 },
+          { x: 2275, y: 454, width: 120, height: 24, type: 'cracked_ice' },
+          // Switch puzzle climb (2590 -> 2765 -> 2945) to unlock Glacial Gate at x=3140
+          { x: 2590, y: 472, width: 135, height: 24, type: 'platform' },
+          { x: 2770, y: 394, width: 135, height: 24, type: 'platform', surface: 'ice' },
+          { x: 2950, y: 326, width: 145, height: 24, type: 'platform' },
+          // Final gap helper
+          { x: 3295, y: 486, width: 115, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 430, y: groundY - 56, width: 52, height: 56, type: 'ice_pillar' },
+          { x: 1620, y: groundY - 68, width: 54, height: 68, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 560, y: groundY - 20, width: 64 },
+          { x: 1470, y: groundY - 20, width: 72 },
+          { x: 2820, y: groundY - 20, width: 84 },
+          { x: 3680, y: groundY - 20, width: 76 }
+        ],
+
+        fallingIcicles: [
+          { x: 1380, y: 230, triggerRange: 95 },
+          { x: 1840, y: 230, triggerRange: 95 },
+          { x: 3560, y: 230, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1740, y: groundY - 30, minX: 1690, maxX: 1940, speed: 135, dir: 1 },
+          { x: 3520, y: groundY - 30, minX: 3440, maxX: 3650, speed: 150, dir: 1 }
+        ],
+
+        switches: [
+          { id: 'l3_s1', x: 3005, y: 310 }
+        ],
+
+        gates: [
+          { id: 'l3_g1', x: 3140, y: groundY - 360, width: 30, height: 360, requiresSwitches: ['l3_s1'] }
+        ],
+
+        crystals: [
+          { x: 456, y: groundY - 104 },
+          { x: 890, y: 454 },
+          { x: 1080, y: 408 },
+          { x: 1380, y: groundY - 58 },
+          { x: 1647, y: groundY - 116 },
+          { x: 2120, y: 444 },
+          { x: 2335, y: 406 },
+          { x: 2658, y: 424 },
+          { x: 2838, y: 346 },
+          { x: 3022, y: 274 },
+          { x: 3352, y: 438 },
+          { x: 3780, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'food', x: 310, y: groundY - 26 },
+          { type: 'wood', x: 690, y: groundY - 26 },
+          { type: 'medkit', x: 1910, y: groundY - 26 },
+          { type: 'food', x: 2530, y: groundY - 26 },
+          { type: 'wood', x: 2838, y: 368 },
+          { type: 'medkit', x: 3440, y: groundY - 26 }
+        ],
+
+        worldTrees: [
+          { x: 50, y: groundY, scale: 0.9, depth: 1, phase: 0.4 },
+          { x: 250, y: groundY, scale: 0.72, depth: 0, phase: 1.3 },
+          { x: 2500, y: groundY, scale: 0.88, depth: 1, phase: 2.1 },
+          { x: 4080, y: groundY, scale: 1.0, depth: 2, phase: 0.6 }
+        ],
+
+        signpost: { x: 190, y: groundY },
+        landmarks: [
+          { type: 'ice_cluster', x: 705, y: groundY, scale: 1.1 },
+          { type: 'ice_cluster', x: 1330, y: groundY, scale: 1.2 },
+          { type: 'camp_fire_ring', x: 2515, y: groundY },
+          { type: 'lantern_post', x: 3820, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 370, y: groundY, scale: 1.1 },
+          { type: 'shard', x: 1580, y: groundY, scale: 1.0 },
+          { type: 'rock', x: 3460, y: groundY, scale: 0.9 }
+        ],
+
+        endpoint: { x: 3920, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelFourSection() {
+      const groundY = 562;
+      const meta = this.levels[3];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 4500,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 700, height: 190, type: 'ground' },
+          { x: 1220, y: groundY, width: 620, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2380, y: groundY, width: 1080, height: 190, type: 'ground', surface: 'ice' },
+          { x: 3630, y: groundY, width: 870, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          // Section 1: Wind crossing onto Switch A (l4_s1) -> opens Gate A (l4_g1 at x=1660)
+          { x: 760, y: 492, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 960, y: 422, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 1285, y: 468, width: 125, height: 24, type: 'platform' },
+          { x: 1455, y: 382, width: 145, height: 24, type: 'platform' },
+          // Section 2: Moving vertical + horizontal platforms over wide blizzard chasm (1840..2380)
+          { x: 1915, y: 472, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 64, speed: 1.9, phase: 0 },
+          { x: 2135, y: 432, width: 135, height: 24, type: 'platform', moveAxis: 'x', range: 65, speed: 1.85, phase: 1.1 },
+          // Section 3: Switch B climb (l4_s2) -> opens Gate B (l4_g2 at x=3320)
+          { x: 2630, y: 472, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 2820, y: 392, width: 135, height: 24, type: 'cracked_ice' },
+          { x: 3015, y: 324, width: 150, height: 24, type: 'platform' },
+          // Final jump
+          { x: 3500, y: 484, width: 115, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 420, y: groundY - 58, width: 54, height: 58, type: 'ice_pillar' },
+          { x: 2510, y: groundY - 68, width: 54, height: 68, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 540, y: groundY - 20, width: 68 },
+          { x: 1390, y: groundY - 20, width: 76 },
+          { x: 2770, y: groundY - 20, width: 84 },
+          { x: 3820, y: groundY - 20, width: 88 }
+        ],
+
+        fallingIcicles: [
+          { x: 1320, y: 210, triggerRange: 95 },
+          { x: 2690, y: 210, triggerRange: 95 },
+          { x: 3180, y: 210, triggerRange: 95 },
+          { x: 3980, y: 210, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1540, y: groundY - 30, minX: 1490, maxX: 1625, speed: 145, dir: 1 },
+          { x: 2980, y: groundY - 30, minX: 2885, maxX: 3270, speed: 170, dir: -1 },
+          { x: 3740, y: groundY - 30, minX: 3670, maxX: 3790, speed: 155, dir: 1 }
+        ],
+
+        // Blizzard headwind zones pushing left & draining warmth faster
+        windZones: [
+          { x: 740, y: 220, width: 390, height: 340, forceX: -155 },
+          { x: 2580, y: 200, width: 580, height: 360, forceX: -165 }
+        ],
+
+        switches: [
+          { id: 'l4_s1', x: 1510, y: 366 },
+          { id: 'l4_s2', x: 3075, y: 308 }
+        ],
+
+        gates: [
+          { id: 'l4_g1', x: 1660, y: groundY - 360, width: 30, height: 360, requiresSwitches: ['l4_s1'] },
+          { id: 'l4_g2', x: 3320, y: groundY - 360, width: 30, height: 360, requiresSwitches: ['l4_s2'] }
+        ],
+
+        crystals: [
+          { x: 447, y: groundY - 106 },
+          { x: 825, y: 444 },
+          { x: 1025, y: 376 },
+          { x: 1348, y: 420 },
+          { x: 1527, y: 330 },
+          { x: 1980, y: 388 },
+          { x: 2202, y: 384 },
+          { x: 2695, y: 424 },
+          { x: 2888, y: 346 },
+          { x: 3090, y: 274 },
+          { x: 3558, y: 438 },
+          { x: 4050, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 285, y: groundY - 26 },
+          { type: 'food', x: 645, y: groundY - 26 },
+          { type: 'medkit', x: 1765, y: groundY - 26 },
+          { type: 'wood', x: 2430, y: groundY - 26 },
+          { type: 'food', x: 3250, y: groundY - 26 },
+          { type: 'medkit', x: 4120, y: groundY - 26 }
+        ],
+
+        worldTrees: [
+          { x: 48, y: groundY, scale: 0.92, depth: 1, phase: 0.5 },
+          { x: 2420, y: groundY, scale: 0.84, depth: 0, phase: 1.7 },
+          { x: 4380, y: groundY, scale: 1.04, depth: 2, phase: 0.9 }
+        ],
+
+        signpost: { x: 185, y: groundY },
+        landmarks: [
+          { type: 'lantern_post', x: 150, y: groundY },
+          { type: 'ice_cluster', x: 1260, y: groundY, scale: 1.15 },
+          { type: 'camp_fire_ring', x: 2440, y: groundY },
+          { type: 'lantern_post', x: 4160, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 350, y: groundY, scale: 1.1 },
+          { type: 'rock', x: 1790, y: groundY, scale: 0.9 },
+          { type: 'shard', x: 3700, y: groundY, scale: 1.15 }
+        ],
+
+        endpoint: { x: 4240, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelFiveSection() {
+      const groundY = 562;
+      const meta = this.levels[4];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 4800,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 680, height: 190, type: 'ground', surface: 'ice' },
+          { x: 1340, y: groundY, width: 860, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2740, y: groundY, width: 1080, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4000, y: groundY, width: 800, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          // Chained cracked ice + moving platform across first abyss (680..1340)
+          { x: 750, y: 492, width: 120, height: 24, type: 'cracked_ice' },
+          { x: 960, y: 446, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 60, speed: 2.0, phase: 0.2 },
+          { x: 1175, y: 478, width: 115, height: 24, type: 'cracked_ice' },
+          // High Summit Switch 1 (l5_s1) ascent
+          { x: 1560, y: 470, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1750, y: 388, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 1945, y: 312, width: 150, height: 24, type: 'platform' },
+          // Second summit chasm with vertical & horizontal lifts (2200..2740)
+          { x: 2275, y: 454, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 74, speed: 2.05, phase: 0.5 },
+          { x: 2505, y: 432, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 65, speed: 2.0, phase: 1.4 },
+          // Summit Switch 2 (l5_s2) cavern ledge -> both s1 & s2 unlock Final Summit Gate (l5_g1 at x=4160)
+          { x: 3320, y: 472, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3525, y: 392, width: 170, height: 24, type: 'platform' },
+          // Final cracked bridge across summit gap (3820..4000)
+          { x: 3855, y: 490, width: 115, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 400, y: groundY - 62, width: 54, height: 62, type: 'ice_pillar' },
+          { x: 1470, y: groundY - 70, width: 54, height: 70, type: 'ice_pillar' },
+          { x: 2920, y: groundY - 66, width: 54, height: 66, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 520, y: groundY - 20, width: 76 },
+          { x: 1640, y: groundY - 20, width: 88 },
+          { x: 3040, y: groundY - 20, width: 92 },
+          { x: 3440, y: groundY - 20, width: 88 }
+        ],
+
+        fallingIcicles: [
+          { x: 1420, y: 205, triggerRange: 95 },
+          { x: 1890, y: 205, triggerRange: 95 },
+          { x: 2840, y: 205, triggerRange: 95 },
+          { x: 3250, y: 205, triggerRange: 95 },
+          { x: 3730, y: 205, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1920, y: groundY - 30, minX: 1790, maxX: 2140, speed: 175, dir: 1 },
+          { x: 3200, y: groundY - 30, minX: 3155, maxX: 3410, speed: 180, dir: -1 },
+          { x: 4060, y: groundY - 30, minX: 4020, maxX: 4125, speed: 150, dir: 1 }
+        ],
+
+        windZones: [
+          { x: 720, y: 200, width: 580, height: 360, forceX: -165 },
+          { x: 2980, y: 190, width: 800, height: 370, forceX: -175 }
+        ],
+
+        // Multi-step dual-switch puzzle: both switches required for Summit Gate
+        switches: [
+          { id: 'l5_s1', x: 2005, y: 296 },
+          { id: 'l5_s2', x: 3595, y: 376 }
+        ],
+
+        gates: [
+          { id: 'l5_g1', x: 4160, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l5_s1', 'l5_s2'] }
+        ],
+
+        crystals: [
+          { x: 427, y: groundY - 110 },
+          { x: 810, y: 446 },
+          { x: 1025, y: 400 },
+          { x: 1232, y: 432 },
+          { x: 1625, y: 422 },
+          { x: 1815, y: 342 },
+          { x: 2020, y: 262 },
+          { x: 2340, y: 368 },
+          { x: 2570, y: 384 },
+          { x: 3385, y: 424 },
+          { x: 3610, y: 340 },
+          { x: 4340, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 260, y: groundY - 26 },
+          { type: 'food', x: 615, y: groundY - 26 },
+          { type: 'medkit', x: 1390, y: groundY - 26 },
+          { type: 'wood', x: 2145, y: groundY - 26 },
+          { type: 'food', x: 2800, y: groundY - 26 },
+          { type: 'medkit', x: 3765, y: groundY - 26 },
+          { type: 'wood', x: 4250, y: groundY - 26 }
+        ],
+
+        worldTrees: [
+          { x: 45, y: groundY, scale: 0.88, depth: 1, phase: 0.3 },
+          { x: 4680, y: groundY, scale: 1.08, depth: 2, phase: 0.8 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        landmarks: [
+          { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
+          { type: 'ice_cluster', x: 1380, y: groundY, scale: 1.15 },
+          { type: 'camp_fire_ring', x: 2790, y: groundY },
+          { type: 'lantern_post', x: 4380, y: groundY },
+          { type: 'lantern_post', x: 4450, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 330, y: groundY, scale: 1.15 },
+          { type: 'shard', x: 1550, y: groundY, scale: 1.1 },
+          { type: 'shard', x: 3000, y: groundY, scale: 1.2 }
+        ],
+
+        endpoint: { x: 4510, y: groundY - 134, width: 78, height: 134 }
+      };
     }
 
     _buildLevelOneSection() {
@@ -158,6 +695,7 @@
       return {
         id: 1,
         name: 'Frostbite Outpost',
+        timeLimit: this.levels[0].timeLimit,
         width: 3600,
         groundY,
         spawn: { x: 110, y: groundY - 58 },
@@ -289,6 +827,15 @@
       const playerCenterX = p.x + p.width * 0.5;
       const playerCenterY = p.y + p.height * 0.5;
 
+      // 0. Dynamic platforms, cracked ice, traps, wind gusts & puzzle switches/gates
+      this._updateMovingPlatforms(dt);
+      this._updateCrackedIce(dt, p);
+      this._updateWindZones(p);
+      this._updatePatrols(dt, playerSystem);
+      this._updateSpikes(playerSystem);
+      this._updateFallingIcicles(dt, playerSystem);
+      this._updateSwitchesAndGates(p);
+
       // 1. Crystal pickup detection
       for (const crystal of this.crystals) {
         if (crystal.collected) continue;
@@ -404,25 +951,492 @@
       }
     }
 
-    render(ctx, _viewport) {
+    render(ctx, viewport) {
       if (!this.levelData) return;
 
-      this._renderWorldTrees(ctx);
+      const camera = this.context ? this.context.camera : null;
+      const viewLeft = camera ? camera.x : 0;
+      const viewWidth = camera ? camera.viewWidth : (viewport ? viewport.width : 1280);
+      const viewRight = viewLeft + viewWidth;
+
+      this._renderChasmMist(ctx, viewLeft, viewRight);
+      this._renderWindZones(ctx, viewLeft, viewRight);
+      this._renderLandmarks(ctx, viewLeft, viewRight);
+      this._renderWorldTrees(ctx, viewLeft, viewRight);
+      this._renderDecorProps(ctx, viewLeft, viewRight);
       this._renderSignpost(ctx);
-      this._renderGroundSegments(ctx);
-      this._renderPlatforms(ctx);
-      this._renderObstacles(ctx);
+      this._renderGroundSegments(ctx, viewLeft, viewRight);
+      this._renderPlatforms(ctx, viewLeft, viewRight);
+      this._renderSwitches(ctx, viewLeft, viewRight);
+      this._renderGates(ctx, viewLeft, viewRight);
+      this._renderObstacles(ctx, viewLeft, viewRight);
+      this._renderSpikes(ctx, viewLeft, viewRight);
+      this._renderPatrols(ctx, viewLeft, viewRight);
+      this._renderFallingIcicles(ctx, viewLeft, viewRight);
       this._renderEndpoint(ctx);
-      this._renderCrystals(ctx);
-      this._renderPickups(ctx);
+      this._renderCrystals(ctx, viewLeft, viewRight);
+      this._renderPickups(ctx, viewLeft, viewRight);
       this._renderSparkles(ctx);
     }
 
-    _renderWorldTrees(ctx) {
+    _updateMovingPlatforms(dt) {
+      for (const plat of this.levelData.platforms) {
+        if (!plat.moveAxis) {
+          plat.dx = 0;
+          plat.dy = 0;
+          continue;
+        }
+        const prevX = plat.x;
+        const prevY = plat.y;
+        const offset = Math.sin(this.animTime * plat.speed + (plat.phase || 0)) * plat.range;
+        if (plat.moveAxis === 'x') {
+          plat.x = plat.baseX + offset;
+        } else if (plat.moveAxis === 'y') {
+          plat.y = plat.baseY + offset;
+        }
+        plat.dx = plat.x - prevX;
+        plat.dy = plat.y - prevY;
+      }
+    }
+
+    _updateCrackedIce(dt, player) {
+      for (const plat of this.levelData.platforms) {
+        if (plat.type !== 'cracked_ice') continue;
+
+        if (plat.crackState === 'intact') {
+          if (player.isGrounded && player.groundCollider === plat) {
+            plat.crackState = 'shaking';
+            plat.crackTimer = 0.65;
+          }
+        } else if (plat.crackState === 'shaking') {
+          plat.crackTimer -= dt;
+          if (plat.crackTimer <= 0) {
+            plat.crackState = 'broken';
+            plat.disabled = true;
+            plat.crackTimer = 2.6;
+            this._spawnSparkles(plat.x + plat.width * 0.5, plat.y + 10, 'rgba(180, 238, 255,');
+          }
+        } else if (plat.crackState === 'broken') {
+          plat.crackTimer -= dt;
+          if (plat.crackTimer <= 0) {
+            plat.crackState = 'intact';
+            plat.disabled = false;
+            plat.crackTimer = 0;
+          }
+        }
+      }
+    }
+
+    _updateWindZones(player) {
+      player.inWindZone = false;
+      player.windForceX = 0;
+      for (const wz of this.windZones) {
+        if (this._aabbOverlap(player, wz)) {
+          player.inWindZone = true;
+          player.windForceX = wz.forceX;
+          break;
+        }
+      }
+    }
+
+    _updatePatrols(dt, playerSystem) {
+      const p = playerSystem.player;
+      for (const pt of this.patrols) {
+        pt.x += pt.dir * pt.speed * dt;
+        pt.spin += dt * 4.5 * pt.dir;
+        if (pt.x <= pt.minX) {
+          pt.x = pt.minX;
+          pt.dir = 1;
+        } else if (pt.x >= pt.maxX) {
+          pt.x = pt.maxX;
+          pt.dir = -1;
+        }
+
+        if (this._aabbOverlap(p, pt)) {
+          const knockDir = p.x + p.width * 0.5 < pt.x + pt.width * 0.5 ? -1 : 1;
+          playerSystem.hitHazard(20, 'Struck by a patrolling glacier shard.', knockDir * 210, -260);
+        }
+      }
+    }
+
+    _updateSpikes(playerSystem) {
+      const p = playerSystem.player;
+      for (const sp of this.spikes) {
+        const hitbox = {
+          x: sp.x + 4,
+          y: sp.y + 4,
+          width: Math.max(8, sp.width - 8),
+          height: sp.height - 4
+        };
+        if (this._aabbOverlap(p, hitbox)) {
+          const knockDir = p.x + p.width * 0.5 < sp.x + sp.width * 0.5 ? -1 : 1;
+          playerSystem.hitHazard(22, 'Impaled by jagged ice spikes.', knockDir * 170, -285);
+        }
+      }
+    }
+
+    _updateFallingIcicles(dt, playerSystem) {
+      const p = playerSystem.player;
+      const pCenterX = p.x + p.width * 0.5;
+      const groundY = this.levelData.groundY || 562;
+
+      for (const ic of this.fallingIcicles) {
+        if (ic.state === 'hanging') {
+          if (Math.abs(pCenterX - (ic.x + ic.width * 0.5)) <= ic.triggerRange && p.y > ic.anchorY) {
+            ic.state = 'warning';
+            ic.timer = 0.32;
+          }
+        } else if (ic.state === 'warning') {
+          ic.timer -= dt;
+          if (ic.timer <= 0) {
+            ic.state = 'falling';
+            ic.vy = 60;
+          }
+        } else if (ic.state === 'falling') {
+          ic.vy += 980 * dt;
+          ic.y += ic.vy * dt;
+          if (this._aabbOverlap(p, ic)) {
+            playerSystem.hitHazard(25, 'Hit by a falling glacial icicle.', 0, -200);
+            this._spawnSparkles(ic.x + ic.width * 0.5, ic.y + ic.height * 0.5, 'rgba(195, 244, 255,');
+            ic.state = 'cooldown';
+            ic.timer = 2.8;
+          } else if (ic.y + ic.height >= groundY) {
+            this._spawnSparkles(ic.x + ic.width * 0.5, groundY - 4, 'rgba(195, 244, 255,');
+            ic.state = 'cooldown';
+            ic.timer = 2.8;
+          }
+        } else if (ic.state === 'cooldown') {
+          ic.timer -= dt;
+          if (ic.timer <= 0) {
+            ic.state = 'hanging';
+            ic.y = ic.anchorY;
+            ic.vy = 0;
+          }
+        }
+      }
+    }
+
+    _updateSwitchesAndGates(player) {
+      for (const sw of this.switches) {
+        if (!sw.activated && this._aabbOverlap(player, sw)) {
+          sw.activated = true;
+          this._spawnSparkles(sw.x + sw.width * 0.5, sw.y, 'rgba(110, 245, 210,');
+        }
+      }
+
+      for (const gate of this.gates) {
+        if (gate.opened) continue;
+        const allActive = gate.requiresSwitches.every((reqId) => {
+          const sw = this.switches.find((item) => item.id === reqId);
+          return Boolean(sw && sw.activated);
+        });
+        if (allActive) {
+          gate.opened = true;
+          gate.disabled = true;
+          this._spawnSparkles(gate.x + gate.width * 0.5, gate.baseY + gate.height - 40, 'rgba(130, 245, 255,');
+        }
+      }
+    }
+
+    _aabbOverlap(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+      );
+    }
+
+    _isVisible(x, width, viewLeft, viewRight, margin = 160) {
+      return x + width >= viewLeft - margin && x <= viewRight + margin;
+    }
+
+    _renderChasmMist(ctx, viewLeft, viewRight) {
+      const segs = this.levelData.groundSegments;
+      for (let i = 0; i < segs.length - 1; i += 1) {
+        const gapStart = segs[i].x + segs[i].width;
+        const gapEnd = segs[i + 1].x;
+        const gapW = gapEnd - gapStart;
+        if (!this._isVisible(gapStart, gapW, viewLeft, viewRight, 120)) continue;
+
+        const baseY = segs[i].y;
+        const drift = Math.sin(this.animTime * 1.4 + i * 1.7) * 8;
+        const mistGrad = ctx.createLinearGradient(0, baseY - 12, 0, baseY + 150);
+        mistGrad.addColorStop(0, 'rgba(182, 232, 255, 0)');
+        mistGrad.addColorStop(0.45, 'rgba(182, 232, 255, 0.22)');
+        mistGrad.addColorStop(1, 'rgba(140, 206, 240, 0.35)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(gapStart - 16 + drift, baseY - 12, gapW + 32, 162);
+      }
+    }
+
+    _renderLandmarks(ctx, viewLeft, viewRight) {
+      if (!this.levelData.landmarks) return;
+      for (const lm of this.levelData.landmarks) {
+        if (!this._isVisible(lm.x - 80, 160, viewLeft, viewRight, 160)) continue;
+        if (lm.type === 'supply_camp') {
+          this._drawSupplyCampLandmark(ctx, lm.x, lm.y);
+        } else if (lm.type === 'lantern_post') {
+          this._drawLanternPost(ctx, lm.x, lm.y);
+        } else if (lm.type === 'stone_cairn') {
+          this._drawStoneCairn(ctx, lm.x, lm.y);
+        } else if (lm.type === 'ice_cluster') {
+          this._drawIceFormation(ctx, lm.x, lm.y, lm.scale || 1);
+        } else if (lm.type === 'camp_fire_ring') {
+          this._drawCampFireRing(ctx, lm.x, lm.y);
+        }
+      }
+    }
+
+    _drawSupplyCampLandmark(ctx, x, y) {
+      // Wooden supply sled & crate silhouette at base trailhead
+      ctx.fillStyle = '#4e392a';
+      ctx.fillRect(x - 24, y - 24, 28, 24);
+      ctx.fillStyle = '#654b38';
+      ctx.fillRect(x - 22, y - 22, 24, 7);
+      ctx.strokeStyle = '#332419';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x - 24, y - 24, 28, 24);
+
+      // Tarpaulin & snow cap
+      ctx.fillStyle = '#4f7a8c';
+      ctx.beginPath();
+      ctx.moveTo(x - 27, y - 24);
+      ctx.lineTo(x + 6, y - 24);
+      ctx.lineTo(x + 4, y - 16);
+      ctx.lineTo(x - 25, y - 16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#eef8ff';
+      ctx.beginPath();
+      ctx.ellipse(x - 10, y - 25, 16, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Small upright ski poles leaning beside crate
+      ctx.strokeStyle = '#8fa9bc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y);
+      ctx.lineTo(x + 5, y - 42);
+      ctx.moveTo(x + 18, y);
+      ctx.lineTo(x + 11, y - 40);
+      ctx.stroke();
+    }
+
+    _drawLanternPost(ctx, x, y) {
+      const flicker = 0.85 + 0.15 * Math.sin(this.animTime * 6.5 + x * 0.05);
+      // Timber post + crossarm
+      ctx.fillStyle = '#433328';
+      ctx.fillRect(x - 3, y - 62, 6, 62);
+      ctx.fillRect(x - 3, y - 60, 20, 4);
+
+      // Snow cap on top
+      ctx.fillStyle = '#f2faff';
+      ctx.beginPath();
+      ctx.ellipse(x + 6, y - 61, 12, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hanging lantern & warm amber aura
+      const lx = x + 14;
+      const ly = y - 48;
+      ctx.strokeStyle = '#253442';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, y - 56);
+      ctx.lineTo(lx, ly - 5);
+      ctx.stroke();
+
+      const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36 * flicker);
+      glow.addColorStop(0, 'rgba(255, 228, 145, 0.58)');
+      glow.addColorStop(0.45, 'rgba(255, 186, 82, 0.22)');
+      glow.addColorStop(1, 'rgba(255, 186, 82, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 36 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#233445';
+      ctx.fillRect(lx - 4, ly - 6, 8, 12);
+      ctx.fillStyle = '#ffe28a';
+      ctx.fillRect(lx - 2.5, ly - 4, 5, 8);
+    }
+
+    _drawStoneCairn(ctx, x, y) {
+      const stones = [
+        { dx: 0, dy: -6, rx: 16, ry: 7, color: '#395770' },
+        { dx: -1, dy: -16, rx: 12, ry: 6, color: '#456885' },
+        { dx: 1, dy: -25, rx: 9, ry: 5, color: '#527896' },
+        { dx: 0, dy: -32, rx: 6, ry: 4, color: '#6189a8' }
+      ];
+      for (const st of stones) {
+        ctx.fillStyle = st.color;
+        ctx.beginPath();
+        ctx.ellipse(x + st.dx, y + st.dy, st.rx, st.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(240, 250, 255, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(x + st.dx, y + st.dy - st.ry * 0.45, st.rx * 0.78, st.ry * 0.35, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fluttering orange trail marker ribbon
+      const wave = Math.sin(this.animTime * 4.6) * 3;
+      ctx.strokeStyle = '#e86a3a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y - 26);
+      ctx.quadraticCurveTo(x + 14, y - 26 + wave, x + 21, y - 22 + wave * 0.7);
+      ctx.stroke();
+    }
+
+    _drawIceFormation(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      const spires = [
+        { ox: -18, w: 18, h: 46, lean: -6 },
+        { ox: 0, w: 24, h: 68, lean: 4 },
+        { ox: 18, w: 16, h: 38, lean: 7 }
+      ];
+      for (const sp of spires) {
+        const grad = ctx.createLinearGradient(sp.ox, -sp.h, sp.ox, 0);
+        grad.addColorStop(0, 'rgba(205, 248, 255, 0.85)');
+        grad.addColorStop(0.55, 'rgba(104, 198, 236, 0.72)');
+        grad.addColorStop(1, 'rgba(46, 118, 162, 0.82)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(sp.ox - sp.w * 0.5, 2);
+        ctx.lineTo(sp.ox + sp.lean, -sp.h);
+        ctx.lineTo(sp.ox + sp.w * 0.5, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp translucent highlight facet
+        ctx.fillStyle = 'rgba(245, 253, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(sp.ox + sp.lean, -sp.h);
+        ctx.lineTo(sp.ox + sp.w * 0.14, 2);
+        ctx.lineTo(sp.ox - sp.w * 0.22, 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawCampFireRing(ctx, x, y) {
+      // Survey flag pole behind fire ring
+      ctx.fillStyle = '#384c5e';
+      ctx.fillRect(x + 18, y - 54, 3, 54);
+      const wave = Math.sin(this.animTime * 5.0 + 1.2) * 3.5;
+      ctx.fillStyle = '#d94e34';
+      ctx.beginPath();
+      ctx.moveTo(x + 21, y - 53);
+      ctx.quadraticCurveTo(x + 34, y - 54 + wave, x + 44, y - 47 + wave * 0.6);
+      ctx.lineTo(x + 21, y - 41);
+      ctx.closePath();
+      ctx.fill();
+
+      // Charred logs inside snow-dusted stone ring
+      ctx.fillStyle = '#3d2c24';
+      ctx.fillRect(x - 10, y - 7, 20, 5);
+      ctx.fillStyle = '#2a1f1a';
+      ctx.fillRect(x - 6, y - 10, 14, 4);
+
+      for (let i = -2; i <= 2; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? '#46627a' : '#354f66';
+        ctx.beginPath();
+        ctx.ellipse(x + i * 7, y - 2, 5, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    _renderDecorProps(ctx, viewLeft, viewRight) {
+      if (!this.levelData.decorProps) return;
+      for (const prop of this.levelData.decorProps) {
+        if (!this._isVisible(prop.x - 24, 48, viewLeft, viewRight, 120)) continue;
+        if (prop.type === 'rock') {
+          this._drawDecorRock(ctx, prop.x, prop.y, prop.scale || 1);
+        } else if (prop.type === 'shrub') {
+          this._drawFrozenShrub(ctx, prop.x, prop.y, prop.scale || 1);
+        } else if (prop.type === 'shard') {
+          this._drawSmallIceShard(ctx, prop.x, prop.y, prop.scale || 1);
+        }
+      }
+    }
+
+    _drawDecorRock(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#35536d';
+      ctx.beginPath();
+      ctx.moveTo(-14, 2);
+      ctx.lineTo(-9, -11);
+      ctx.lineTo(3, -14);
+      ctx.lineTo(14, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#eef8ff';
+      ctx.beginPath();
+      ctx.moveTo(-9, -11);
+      ctx.lineTo(3, -14);
+      ctx.lineTo(10, -5);
+      ctx.lineTo(-3, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawFrozenShrub(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      const blades = [-0.45, -0.15, 0.18, 0.48];
+      for (const ang of blades) {
+        ctx.strokeStyle = '#48768f';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.quadraticCurveTo(Math.sin(ang) * 10, -10, Math.sin(ang) * 16, -18);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e7f6ff';
+        ctx.beginPath();
+        ctx.arc(Math.sin(ang) * 16, -18, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawSmallIceShard(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(130, 218, 248, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-6, 2);
+      ctx.lineTo(-1, -18);
+      ctx.lineTo(6, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(236, 251, 255, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(-1, -18);
+      ctx.lineTo(2, 2);
+      ctx.lineTo(-3, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _renderWorldTrees(ctx, viewLeft, viewRight) {
       const arcticRenderer = this.context ? this.context.arcticRenderer : null;
       if (!arcticRenderer) return;
 
       for (const tree of this.levelData.worldTrees) {
+        if (!this._isVisible(tree.x - 60, 120, viewLeft, viewRight, 160)) continue;
         const sway = Math.sin(this.animTime * 1.2 + tree.phase) * (2.4 * tree.scale);
         arcticRenderer.drawPineTree(
           ctx,
@@ -472,10 +1486,12 @@
       ctx.stroke();
     }
 
-    _renderGroundSegments(ctx) {
+    _renderGroundSegments(ctx, viewLeft, viewRight) {
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
 
       for (const seg of this.levelData.groundSegments) {
+        if (!this._isVisible(seg.x, seg.width, viewLeft, viewRight, 80)) continue;
+
         // Subsurface permafrost cliff face
         const earthGrad = ctx.createLinearGradient(0, seg.y, 0, seg.y + seg.height);
         earthGrad.addColorStop(0, '#345d80');
@@ -503,10 +1519,16 @@
           this._drawEdgeIcicles(ctx, seg.x + seg.width - 24, seg.y + 18, 3);
         }
 
-        // Top snow blanket
+        // Top snow blanket OR glossy slippery ice surface
+        const isIce = seg.surface === 'ice';
         const snowGrad = ctx.createLinearGradient(0, seg.y, 0, seg.y + 24);
-        snowGrad.addColorStop(0, P.groundFront);
-        snowGrad.addColorStop(1, P.groundBack);
+        if (isIce) {
+          snowGrad.addColorStop(0, '#c8f4ff');
+          snowGrad.addColorStop(1, '#58b4e3');
+        } else {
+          snowGrad.addColorStop(0, P.groundFront);
+          snowGrad.addColorStop(1, P.groundBack);
+        }
         ctx.fillStyle = snowGrad;
 
         ctx.beginPath();
@@ -562,50 +1584,244 @@
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
 
       for (const plat of this.levelData.platforms) {
+        if (!this._isVisible(plat.x, plat.width, viewLeft, viewRight, 80)) continue;
+
+        if (plat.type === 'cracked_ice' && plat.crackState === 'broken') {
+          ctx.strokeStyle = 'rgba(165, 228, 255, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(plat.x + 2, plat.y + 2, plat.width - 4, plat.height - 4);
+          continue;
+        }
+
+        const shakeX =
+          plat.type === 'cracked_ice' && plat.crackState === 'shaking'
+            ? Math.sin(this.animTime * 48) * 3.5
+            : 0;
+        const px = plat.x + shakeX;
+        const py = plat.y;
+
+        // Hanging icicles underneath platform
+        const icicleCount = Math.max(3, Math.floor(plat.width / 34));
+        for (let i = 0; i < icicleCount; i += 1) {
+          const ix = px + 16 + i * ((plat.width - 32) / Math.max(1, icicleCount - 1));
+          const ih = 8 + (i % 3) * 4;
+          ctx.fillStyle = 'rgba(176, 232, 255, 0.72)';
+          ctx.beginPath();
+          ctx.moveTo(ix - 3, py + plat.height - 1);
+          ctx.lineTo(ix + 3, py + plat.height - 1);
+          ctx.lineTo(ix, py + plat.height + ih);
+          ctx.closePath();
+          ctx.fill();
+        }
+
         // Glacial underside
-        const iceGrad = ctx.createLinearGradient(0, plat.y + 6, 0, plat.y + plat.height);
+        const iceGrad = ctx.createLinearGradient(0, py + 6, 0, py + plat.height);
         iceGrad.addColorStop(0, P.platformIce);
         iceGrad.addColorStop(1, P.platformDeep);
         ctx.fillStyle = iceGrad;
 
         ctx.beginPath();
-        ctx.moveTo(plat.x + 4, plat.y + 8);
-        ctx.lineTo(plat.x + plat.width - 4, plat.y + 8);
-        ctx.lineTo(plat.x + plat.width - 10, plat.y + plat.height);
-        ctx.lineTo(plat.x + 10, plat.y + plat.height);
+        ctx.moveTo(px + 4, py + 8);
+        ctx.lineTo(px + plat.width - 4, py + 8);
+        ctx.lineTo(px + plat.width - 10, py + plat.height);
+        ctx.lineTo(px + 10, py + plat.height);
         ctx.closePath();
         ctx.fill();
 
         // Faceted ice shine
         ctx.fillStyle = 'rgba(210, 246, 255, 0.3)';
         ctx.beginPath();
-        ctx.moveTo(plat.x + 16, plat.y + 9);
-        ctx.lineTo(plat.x + 44, plat.y + 9);
-        ctx.lineTo(plat.x + 34, plat.y + plat.height);
-        ctx.lineTo(plat.x + 14, plat.y + plat.height);
+        ctx.moveTo(px + 16, py + 9);
+        ctx.lineTo(px + 44, py + 9);
+        ctx.lineTo(px + 34, py + plat.height);
+        ctx.lineTo(px + 14, py + plat.height);
         ctx.closePath();
         ctx.fill();
 
-        // Snow top crust
-        ctx.fillStyle = P.groundFront;
+        // Top crust: glossy blue for ice, warm glowing stripe for moving, fractured for cracked_ice
+        ctx.fillStyle = plat.surface === 'ice' ? '#9be8ff' : plat.type === 'cracked_ice' ? '#bfe6fa' : P.groundFront;
         ctx.beginPath();
         ctx.roundRect
-          ? ctx.roundRect(plat.x, plat.y, plat.width, 11, 5)
-          : ctx.rect(plat.x, plat.y, plat.width, 11);
+          ? ctx.roundRect(px, py, plat.width, 11, 5)
+          : ctx.rect(px, py, plat.width, 11);
         ctx.fill();
+
+        if (plat.type === 'cracked_ice') {
+          ctx.strokeStyle = '#285e82';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(px + plat.width * 0.28, py + 1);
+          ctx.lineTo(px + plat.width * 0.36, py + 10);
+          ctx.lineTo(px + plat.width * 0.44, py + 18);
+          ctx.moveTo(px + plat.width * 0.68, py + 1);
+          ctx.lineTo(px + plat.width * 0.62, py + 12);
+          ctx.stroke();
+        }
+
+        if (plat.moveAxis) {
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(px + plat.width * 0.5 - 12, py + plat.height - 5, 24, 3);
+        }
 
         // Rim highlight
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(plat.x + 6, plat.y + 1.5);
-        ctx.lineTo(plat.x + plat.width - 6, plat.y + 1.5);
+        ctx.moveTo(px + 6, py + 1.5);
+        ctx.lineTo(px + plat.width - 6, py + 1.5);
         ctx.stroke();
       }
     }
 
-    _renderObstacles(ctx) {
+    _renderWindZones(ctx, viewLeft, viewRight) {
+      for (const wz of this.windZones) {
+        if (!this._isVisible(wz.x, wz.width, viewLeft, viewRight, 80)) continue;
+        const grad = ctx.createLinearGradient(wz.x, 0, wz.x + wz.width, 0);
+        grad.addColorStop(0, 'rgba(170, 232, 255, 0)');
+        grad.addColorStop(0.5, 'rgba(170, 232, 255, 0.14)');
+        grad.addColorStop(1, 'rgba(170, 232, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(wz.x, wz.y, wz.width, wz.height);
+
+        ctx.strokeStyle = 'rgba(225, 248, 255, 0.42)';
+        ctx.lineWidth = 1.6;
+        const dir = wz.forceX < 0 ? -1 : 1;
+        for (let i = 0; i < 6; i += 1) {
+          const offset = ((this.animTime * 210 + i * 75) % wz.width);
+          const sx = dir < 0 ? wz.x + wz.width - offset : wz.x + offset;
+          const sy = wz.y + 40 + i * 48;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + dir * 42, sy - 4);
+          ctx.stroke();
+        }
+      }
+    }
+
+    _renderSpikes(ctx, viewLeft, viewRight) {
+      for (const sp of this.spikes) {
+        if (!this._isVisible(sp.x, sp.width, viewLeft, viewRight, 60)) continue;
+        const toothW = 14;
+        const count = Math.max(2, Math.floor(sp.width / toothW));
+        const step = sp.width / count;
+
+        for (let i = 0; i < count; i += 1) {
+          const sx = sp.x + i * step;
+          ctx.fillStyle = '#5bbce8';
+          ctx.beginPath();
+          ctx.moveTo(sx, sp.y + sp.height);
+          ctx.lineTo(sx + step * 0.5, sp.y);
+          ctx.lineTo(sx + step, sp.y + sp.height);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#dff7ff';
+          ctx.beginPath();
+          ctx.moveTo(sx + step * 0.5, sp.y);
+          ctx.lineTo(sx + step * 0.55, sp.y + sp.height);
+          ctx.lineTo(sx + 2, sp.y + sp.height);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    _renderPatrols(ctx, viewLeft, viewRight) {
+      for (const pt of this.patrols) {
+        if (!this._isVisible(pt.x, pt.width, viewLeft, viewRight, 60)) continue;
+        const cx = pt.x + pt.width * 0.5;
+        const cy = pt.y + pt.height * 0.5;
+        const r = pt.width * 0.48;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(pt.spin);
+
+        // Jagged rotating ice shard hazard
+        ctx.fillStyle = '#3399cc';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i += 1) {
+          const ang = (Math.PI * 2 * i) / 8;
+          const rad = i % 2 === 0 ? r * 1.15 : r * 0.68;
+          const vx = Math.cos(ang) * rad;
+          const vy = Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ff6b6b';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    _renderFallingIcicles(ctx, viewLeft, viewRight) {
+      for (const ic of this.fallingIcicles) {
+        if (ic.state === 'cooldown') continue;
+        if (!this._isVisible(ic.x, ic.width, viewLeft, viewRight, 60)) continue;
+        const jitter = ic.state === 'warning' ? Math.sin(this.animTime * 55) * 2.5 : 0;
+        const ix = ic.x + jitter;
+
+        ctx.fillStyle = '#9be8ff';
+        ctx.beginPath();
+        ctx.moveTo(ix, ic.y);
+        ctx.lineTo(ix + ic.width, ic.y);
+        ctx.lineTo(ix + ic.width * 0.5, ic.y + ic.height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#eefbff';
+        ctx.beginPath();
+        ctx.moveTo(ix + 3, ic.y);
+        ctx.lineTo(ix + ic.width * 0.55, ic.y);
+        ctx.lineTo(ix + ic.width * 0.5, ic.y + ic.height * 0.85);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    _renderSwitches(ctx, viewLeft, viewRight) {
+      for (const sw of this.switches) {
+        if (!this._isVisible(sw.x, sw.width, viewLeft, viewRight, 60)) continue;
+        ctx.fillStyle = '#334e68';
+        ctx.fillRect(sw.x, sw.y + 8, sw.width, 8);
+
+        ctx.fillStyle = sw.activated ? '#4ef2b8' : '#ff7b54';
+        ctx.fillRect(sw.x + 5, sw.y + (sw.activated ? 5 : 2), sw.width - 10, sw.activated ? 4 : 7);
+      }
+    }
+
+    _renderGates(ctx, viewLeft, viewRight) {
+      for (const gate of this.gates) {
+        if (gate.opened) continue;
+        if (!this._isVisible(gate.x, gate.width, viewLeft, viewRight, 80)) continue;
+
+        const grad = ctx.createLinearGradient(gate.x, gate.y, gate.x + gate.width, gate.y + gate.height);
+        grad.addColorStop(0, 'rgba(130, 224, 255, 0.88)');
+        grad.addColorStop(1, 'rgba(36, 98, 145, 0.94)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(gate.x, gate.y, gate.width, gate.height);
+
+        ctx.strokeStyle = '#ff9f68';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gate.x + 2, gate.y + 2, gate.width - 4, gate.height - 4);
+
+        // Glowing lock rune
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(gate.x + gate.width * 0.5, gate.y + gate.height - 80, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    _renderObstacles(ctx, viewLeft, viewRight) {
       for (const obs of this.levelData.obstacles) {
+        if (!this._isVisible(obs.x, obs.width, viewLeft, viewRight, 80)) continue;
         if (obs.type === 'ice_pillar') {
           // Translucent jagged ice block
           const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.width, obs.y + obs.height);
@@ -684,11 +1900,12 @@
       }
     }
 
-    _renderCrystals(ctx) {
+    _renderCrystals(ctx, viewLeft, viewRight) {
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
 
       for (const crystal of this.crystals) {
         if (crystal.collected) continue;
+        if (!this._isVisible(crystal.x - 30, 60, viewLeft, viewRight, 80)) continue;
         const cy = crystal.y + Math.sin(this.animTime * 3.2 + crystal.phase) * 5;
         const cx = crystal.x;
         const r = crystal.radius;
@@ -803,9 +2020,10 @@
       ctx.fill();
     }
 
-    _renderPickups(ctx) {
+    _renderPickups(ctx, viewLeft, viewRight) {
       for (const item of this.pickups) {
         if (item.collected) continue;
+        if (!this._isVisible(item.x - 30, 60, viewLeft, viewRight, 80)) continue;
         const cy = item.y + Math.sin(this.animTime * 2.8 + item.phase) * 3.5;
         const cx = item.x;
 
