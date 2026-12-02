@@ -33,6 +33,9 @@
         isGrounded: false,
         onIce: false,
         groundCollider: null,
+        maxJumps: PLAYER_CONFIG.MAX_JUMPS || 2,
+        jumpsRemaining: PLAYER_CONFIG.MAX_JUMPS || 2,
+        jumpCount: 0,
         jumpBufferTimer: 0,
         invulnTimer: 0,
         hitFlashTimer: 0,
@@ -57,6 +60,7 @@
     }
 
     spawnAt(x, y) {
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
       this.player.x = x;
       this.player.y = y;
       this.player.vx = 0;
@@ -65,6 +69,9 @@
       this.player.isGrounded = false;
       this.player.onIce = false;
       this.player.groundCollider = null;
+      this.player.maxJumps = PLAYER_CONFIG.MAX_JUMPS || 2;
+      this.player.jumpsRemaining = this.player.maxJumps;
+      this.player.jumpCount = 0;
       this.player.jumpBufferTimer = 0;
       this.player.invulnTimer = 0;
       this.player.hitFlashTimer = 0;
@@ -82,6 +89,9 @@
           : null;
       if (collisionSystem && typeof collisionSystem.probeGrounded === 'function') {
         collisionSystem.probeGrounded(this.player);
+        if (!this.player.isGrounded) {
+          this.player.jumpsRemaining = Math.max(0, this.player.maxJumps - 1);
+        }
       }
     }
 
@@ -117,11 +127,12 @@
         collisionSystem.probeGrounded(p);
       }
 
-      // 1. Horizontal input with smooth acceleration & deceleration (slippery on ice)
+      // 1. Horizontal input with responsive air steering & preserved snow/ice ground physics
       const axis = input ? input.getHorizontalAxis() : 0;
       const targetVx = axis * PLAYER_CONFIG.MAX_RUN_SPEED;
       let accel = PLAYER_CONFIG.AIR_ACCEL;
       let decel = PLAYER_CONFIG.AIR_DECEL;
+      let turnAccel = PLAYER_CONFIG.AIR_TURN_ACCEL || PLAYER_CONFIG.AIR_ACCEL;
       if (p.isGrounded) {
         accel = p.onIce
           ? PLAYER_CONFIG.GROUND_ACCEL * PLAYER_CONFIG.ICE_ACCEL_MULTIPLIER
@@ -129,11 +140,12 @@
         decel = p.onIce
           ? PLAYER_CONFIG.GROUND_DECEL * PLAYER_CONFIG.ICE_DECEL_MULTIPLIER
           : PLAYER_CONFIG.GROUND_DECEL;
+        turnAccel = decel;
       }
 
       if (axis !== 0) {
         p.facing = axis;
-        const rate = Math.sign(targetVx) === Math.sign(p.vx) || p.vx === 0 ? accel : decel;
+        const rate = Math.sign(targetVx) === Math.sign(p.vx) || p.vx === 0 ? accel : turnAccel;
         p.vx = this._moveToward(p.vx, targetVx, rate * dt);
       } else {
         p.vx = this._moveToward(p.vx, 0, decel * dt);
@@ -147,28 +159,54 @@
         p.windForceX = 0;
       }
 
-      // 2. Ground-only jump (with crisp pre-land buffer, never airborne) & variable jump height
-      if (input && input.justPressed('jump')) {
-        p.jumpBufferTimer = PLAYER_CONFIG.JUMP_BUFFER_SECONDS || 0.09;
-      } else {
-        p.jumpBufferTimer = Math.max(0, (p.jumpBufferTimer || 0) - dt);
+      // 2. Ground jump, configurable double-jump, jump buffering & variable jump height
+      p.maxJumps = PLAYER_CONFIG.MAX_JUMPS || 2;
+      if (!p.isGrounded && p.jumpCount === 0) {
+        // Walking off a ledge consumes the ground jump so player retains only midair jump(s)
+        p.jumpsRemaining = Math.min(p.jumpsRemaining, Math.max(0, p.maxJumps - 1));
       }
 
-      if (input && input.justReleased('jump')) {
-        p.jumpBufferTimer = 0;
-        if (p.vy < 0) {
-          p.vy *= PLAYER_CONFIG.JUMP_CUT_MULTIPLIER;
-        }
-      }
+      p.jumpBufferTimer = Math.max(0, (p.jumpBufferTimer || 0) - dt);
+      const jumpPressed = Boolean(input && input.justPressed('jump'));
 
       let justJumped = false;
-      if (p.jumpBufferTimer > 0 && p.isGrounded) {
+      let justDoubleJumped = false;
+      if (p.isGrounded && (jumpPressed || p.jumpBufferTimer > 0) && p.maxJumps > 0) {
         p.vy = PLAYER_CONFIG.JUMP_VELOCITY;
         p.isGrounded = false;
         p.groundCollider = null;
+        p.jumpCount = 1;
+        p.jumpsRemaining = Math.max(0, p.maxJumps - 1);
         p.jumpBufferTimer = 0;
         justJumped = true;
         this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 7, 1);
+      } else if (!p.isGrounded && jumpPressed) {
+        if (p.jumpsRemaining > 0) {
+          p.vy = PLAYER_CONFIG.DOUBLE_JUMP_VELOCITY || PLAYER_CONFIG.JUMP_VELOCITY;
+          p.jumpCount = (p.jumpCount || 1) + 1;
+          p.jumpsRemaining -= 1;
+          p.jumpBufferTimer = 0;
+          justJumped = true;
+          justDoubleJumped = true;
+
+          // Responsive directional air steer on double-jump
+          if (axis !== 0) {
+            p.facing = axis;
+            const steerSpeed =
+              PLAYER_CONFIG.MAX_RUN_SPEED * (PLAYER_CONFIG.DOUBLE_JUMP_STEER_RATIO || 0.94);
+            if (Math.sign(p.vx) !== axis || Math.abs(p.vx) < steerSpeed) {
+              p.vx = axis * steerSpeed;
+            }
+          }
+          this._spawnDoubleJumpBurst(p.x + p.width * 0.5, p.y + p.height - 4);
+        } else {
+          // Out of midair jumps: buffer input for crisp landing jump if touching down soon
+          p.jumpBufferTimer = PLAYER_CONFIG.JUMP_BUFFER_SECONDS || 0.11;
+        }
+      }
+
+      if (input && input.justReleased('jump') && p.vy < 0) {
+        p.vy *= PLAYER_CONFIG.JUMP_CUT_MULTIPLIER;
       }
 
       // 3. Natural gravity curve: lighter apex float while held, snappier descent
@@ -192,6 +230,11 @@
       const result = collisionSystem
         ? collisionSystem.moveAndCollide(p, dt)
         : { landed: false, hitWall: false, hitCeiling: false };
+
+      if (p.isGrounded) {
+        p.jumpsRemaining = p.maxJumps;
+        p.jumpCount = 0;
+      }
 
       if (result.landed) {
         const impactStrength = Math.min(1.35, Math.max(0.65, preImpactVy / 460));
@@ -250,6 +293,7 @@
       // 7. Update smooth animation pose blending, squash/stretch, scarf & backpack physics
       this.renderer.updateAnim(p, dt, {
         justJumped,
+        justDoubleJumped,
         justLanded: result.landed,
         impactSpeed: preImpactVy
       });
@@ -333,7 +377,7 @@
       return current + Math.sign(target - current) * maxDelta;
     }
 
-    _spawnSnowBurst(x, y, count, power) {
+    _spawnSnowBurst(x, y, count, power, colorPrefix = 'rgba(235, 248, 255,') {
       for (let i = 0; i < count; i += 1) {
         const angle = -Math.PI + Math.random() * Math.PI;
         const speed = (28 + Math.random() * 68) * power;
@@ -344,7 +388,27 @@
           vy: Math.sin(angle) * speed * 0.65 - 12,
           radius: 1.8 + Math.random() * 2.4,
           life: 0.3 + Math.random() * 0.25,
-          maxLife: 0.55
+          maxLife: 0.55,
+          color: colorPrefix
+        });
+      }
+    }
+
+    _spawnDoubleJumpBurst(x, y) {
+      // Crisp outward frost ring beneath boots for distinct double-jump feedback
+      const count = 10;
+      for (let i = 0; i < count; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const spread = 0.25 + (i / count) * 0.75;
+        this.particles.push({
+          x: x + side * (4 + spread * 8),
+          y,
+          vx: side * (55 + spread * 95),
+          vy: 18 + (i % 3) * 18,
+          radius: 2.1 + (i % 2) * 1.1,
+          life: 0.34,
+          maxLife: 0.34,
+          color: i % 2 === 0 ? 'rgba(136, 238, 255,' : 'rgba(230, 249, 255,'
         });
       }
     }
@@ -366,7 +430,7 @@
     _renderParticles(ctx) {
       for (const pt of this.particles) {
         const alpha = Math.max(0, Math.min(1, pt.life / pt.maxLife)) * 0.85;
-        ctx.fillStyle = `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = `${pt.color || 'rgba(235, 248, 255,'} ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
         ctx.fill();

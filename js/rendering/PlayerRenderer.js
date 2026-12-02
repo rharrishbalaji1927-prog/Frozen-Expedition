@@ -30,6 +30,7 @@
         scarfSpeedX: 0,
         scarfVelY: 0,
         scarfWaveTime: 0,
+        doubleJumpPulse: 0,
         facingVisual: facing >= 0 ? 1 : -1
       };
     }
@@ -50,6 +51,7 @@
       const state = player.state || 'idle';
       const speedRatio = Math.min(1, Math.abs(player.vx || 0) / 340);
       const facing = player.facing >= 0 ? 1 : -1;
+      anim.doubleJumpPulse = Math.max(0, (anim.doubleJumpPulse || 0) - dt);
 
       // Target pose values
       let tBob = 0;
@@ -105,13 +107,14 @@
         tPackTilt = -0.05 * speedRatio + Math.cos(cycle * 2) * 0.04;
       } else if (state === 'jumping') {
         const riseRatio = Math.min(1, Math.abs(player.vy || 0) / 660);
+        const midAirTuck = (anim.doubleJumpPulse || 0) > 0;
         tBob = -1.5;
-        tTilt = 0.08;
+        tTilt = midAirTuck ? 0.16 : 0.08;
         tHeadTilt = -0.06;
-        tFrontLeg = -0.48;
-        tRearLeg = 0.36;
-        tFrontKnee = 0.78;
-        tRearKnee = 0.34;
+        tFrontLeg = midAirTuck ? -0.64 : -0.48;
+        tRearLeg = midAirTuck ? 0.48 : 0.36;
+        tFrontKnee = midAirTuck ? 1.02 : 0.78;
+        tRearKnee = midAirTuck ? 0.68 : 0.34;
         tFrontArm = -1.18 - riseRatio * 0.22;
         tRearArm = -0.82 - riseRatio * 0.18;
         tFrontElbow = -0.42;
@@ -137,8 +140,15 @@
         tScaleY = 1 + fallRatio * 0.05;
       }
 
-      // Squash & stretch impulses on jump and landing
-      if (events.justJumped) {
+      // Squash & stretch impulses on first jump, double-jump boost, and landing
+      if (events.justDoubleJumped) {
+        anim.doubleJumpPulse = 0.34;
+        anim.scaleX = 0.82;
+        anim.scaleY = 1.19;
+        anim.bodyTilt += 0.14;
+        anim.backpackBob = Math.min(4.8, anim.backpackBob + 3.2);
+        anim.scarfVelY += 110;
+      } else if (events.justJumped) {
         anim.scaleX = 0.86;
         anim.scaleY = 1.15;
       } else if (events.justLanded) {
@@ -219,6 +229,23 @@
           Math.PI * 2
         );
         ctx.fill();
+      } else if ((anim.doubleJumpPulse || 0) > 0) {
+        // Expanding frost boost ring beneath boots on midair double-jump
+        const progress = 1 - anim.doubleJumpPulse / 0.34;
+        const alpha = Math.max(0, 0.55 * (1 - progress));
+        ctx.strokeStyle = `rgba(148, 240, 255, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(
+          centerX,
+          bottomY + 2 + progress * 10,
+          11 + progress * 18,
+          4 + progress * 3.5,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
       }
 
       ctx.save();
