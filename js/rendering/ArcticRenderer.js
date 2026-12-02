@@ -1,6 +1,8 @@
 /**
- * Procedural 2D Arctic Illustrator for Phases 01 & 02.
- * Supports static Start Screen framing and multi-layer parallax scrolling during gameplay.
+ * Procedural 2D Arctic Illustrator for Phases 01–05.
+ * Renders multi-layer parallax skies, aurora, polar sun rays, drifting ice clouds,
+ * glacier spires, faceted mountain ranges, valley fog banks, snow-dusted pine forests,
+ * blowing wind streaks, spindrift, and multi-depth snowfall.
  */
 (function (global) {
   'use strict';
@@ -9,11 +11,13 @@
 
   class ArcticRenderer {
     constructor() {
-      this.stars = this._createStars(55);
+      this.stars = this._createStars(60);
+      this.clouds = this._createClouds(8);
       this.snowflakes = this._createSnowflakes(
         FrozenExpedition.Config.GAME_CONFIG.SNOW_PARTICLE_COUNT
       );
-      this.spindrift = this._createSpindrift(18);
+      this.spindrift = this._createSpindrift(20);
+      this.windStreaks = this._createWindStreaks(10);
       this.trees = this._createTreeLayout();
       this.parallaxPines = this._createParallaxPines();
       this.motionScale = this._detectReducedMotion() ? 0.18 : 1;
@@ -55,6 +59,22 @@
       return stars;
     }
 
+    _createClouds(count) {
+      const rand = this._createSeededRandom(6203);
+      const clouds = [];
+      for (let i = 0; i < count; i += 1) {
+        clouds.push({
+          xNorm: rand(),
+          yRatio: 0.12 + rand() * 0.28,
+          width: 150 + rand() * 220,
+          height: 20 + rand() * 24,
+          speed: 0.003 + rand() * 0.004,
+          alpha: 0.06 + rand() * 0.09
+        });
+      }
+      return clouds;
+    }
+
     _createSnowflakes(count) {
       const rand = this._createSeededRandom(9821);
       const flakes = [];
@@ -64,13 +84,13 @@
           xNorm: rand(),
           yNorm: rand(),
           layer,
-          radius: 0.9 + layer * 2.4,
-          speedY: 0.025 + layer * 0.065,
-          driftX: 0.01 + layer * 0.022,
+          radius: 0.9 + layer * 2.5,
+          speedY: 0.025 + layer * 0.068,
+          driftX: 0.012 + layer * 0.028,
           swayAmp: 0.008 + layer * 0.018,
           swayFreq: 0.6 + rand() * 1.1,
           phase: rand() * Math.PI * 2,
-          alpha: 0.28 + layer * 0.6
+          alpha: 0.26 + layer * 0.62
         });
       }
       return flakes;
@@ -83,13 +103,29 @@
         wisps.push({
           xNorm: rand(),
           yOffset: rand(),
-          length: 45 + rand() * 115,
+          length: 55 + rand() * 125,
           thickness: 1 + rand() * 2.2,
-          speed: 0.05 + rand() * 0.08,
+          speed: 0.06 + rand() * 0.09,
           alpha: 0.08 + rand() * 0.14
         });
       }
       return wisps;
+    }
+
+    _createWindStreaks(count) {
+      const rand = this._createSeededRandom(8419);
+      const streaks = [];
+      for (let i = 0; i < count; i += 1) {
+        streaks.push({
+          xNorm: rand(),
+          yRatio: 0.16 + rand() * 0.68,
+          length: 90 + rand() * 190,
+          speed: 0.18 + rand() * 0.22,
+          phase: rand() * Math.PI * 2,
+          alpha: 0.04 + rand() * 0.07
+        });
+      }
+      return streaks;
     }
 
     _createTreeLayout() {
@@ -124,6 +160,13 @@
     update(dt) {
       const step = dt * this.motionScale;
 
+      for (const cloud of this.clouds) {
+        cloud.xNorm += cloud.speed * step;
+        if (cloud.xNorm > 1.2) {
+          cloud.xNorm = -0.25;
+        }
+      }
+
       for (const flake of this.snowflakes) {
         flake.yNorm += flake.speedY * step;
         flake.xNorm += flake.driftX * step;
@@ -139,6 +182,13 @@
         wisp.xNorm += wisp.speed * step;
         if (wisp.xNorm > 1.2) {
           wisp.xNorm = -0.25;
+        }
+      }
+
+      for (const streak of this.windStreaks) {
+        streak.xNorm += streak.speed * step;
+        if (streak.xNorm > 1.25) {
+          streak.xNorm = -0.25;
         }
       }
     }
@@ -177,17 +227,19 @@
       this._drawStars(ctx, width, height, animTime, cameraX);
       this._drawAurora(ctx, width, height, animTime, cameraX);
       this._drawPolarSun(ctx, width, horizonY, cameraX);
+      this._drawPolarClouds(ctx, width, height, cameraX);
       this._drawMountainLayers(ctx, width, horizonY, cameraX);
-      this._drawValleyMist(ctx, width, horizonY, animTime);
+      this._drawValleyMist(ctx, width, horizonY, animTime, cameraX);
       this._drawDistantTreeline(ctx, width, horizonY, cameraX);
 
       if (cameraX !== 0 || customHorizonY !== undefined) {
         this._drawParallaxMidPines(ctx, width, horizonY, animTime, cameraX);
+        this._drawForegroundMistBand(ctx, width, horizonY, animTime, cameraX);
       }
     }
 
     /**
-     * Foreground snowfall, spindrift, and frost vignette rendered over world & player.
+     * Foreground snowfall, blowing wind streaks, spindrift, and frost vignette.
      */
     renderAtmosphere(ctx, viewport, elapsed, cameraX = 0, customHorizonY) {
       const { width, height } = viewport;
@@ -199,6 +251,7 @@
           ? customHorizonY
           : height * FrozenExpedition.Config.GAME_CONFIG.GROUND_RATIO;
 
+      this._drawWindStreaks(ctx, width, height, animTime);
       this._drawSpindrift(ctx, width, height, horizonY);
       this._drawSnowfall(ctx, width, height, animTime, cameraX);
       this._drawFrostVignette(ctx, width, height);
@@ -208,8 +261,8 @@
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY * 1.05);
       skyGrad.addColorStop(0, P.skyTop);
-      skyGrad.addColorStop(0.52, P.skyMid);
-      skyGrad.addColorStop(0.86, P.skyHorizon);
+      skyGrad.addColorStop(0.5, P.skyMid);
+      skyGrad.addColorStop(0.84, P.skyHorizon);
       skyGrad.addColorStop(1, P.horizonGlow);
 
       ctx.fillStyle = skyGrad;
@@ -232,11 +285,11 @@
       const parallaxShift = cameraX * 0.03;
       const ribbons = [
         {
-          yBase: height * 0.17,
-          amp: height * 0.035,
-          thickness: height * 0.14,
+          yBase: height * 0.16,
+          amp: height * 0.036,
+          thickness: height * 0.15,
           colorTop: 'rgba(84, 240, 200, 0)',
-          colorMid: 'rgba(92, 232, 198, 0.18)',
+          colorMid: 'rgba(92, 232, 198, 0.20)',
           colorBottom: 'rgba(116, 185, 255, 0)',
           speed: 0.35,
           phase: 0.3
@@ -300,11 +353,34 @@
     _drawPolarSun(ctx, width, horizonY, cameraX) {
       const P = FrozenExpedition.Config.ARCTIC_PALETTE;
       const sunX = width * 0.72 - cameraX * 0.025;
-      const sunY = horizonY * 0.58;
-      const haloRadius = Math.max(width, horizonY) * 0.24;
+      const sunY = horizonY * 0.56;
+      const haloRadius = Math.max(width, horizonY) * 0.27;
+
+      // Soft sunbeams radiating across the upper ridge
+      ctx.save();
+      const rayGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, haloRadius * 1.45);
+      rayGrad.addColorStop(0, 'rgba(225, 248, 255, 0.16)');
+      rayGrad.addColorStop(1, 'rgba(182, 230, 255, 0)');
+      ctx.fillStyle = rayGrad;
+      const rayAngles = [-0.55, -0.18, 0.22, 0.62];
+      for (const ang of rayAngles) {
+        ctx.beginPath();
+        ctx.moveTo(sunX, sunY);
+        ctx.lineTo(
+          sunX + Math.cos(ang + 1.15) * haloRadius * 1.4,
+          sunY + Math.sin(ang + 1.15) * haloRadius * 1.4
+        );
+        ctx.lineTo(
+          sunX + Math.cos(ang + 1.35) * haloRadius * 1.4,
+          sunY + Math.sin(ang + 1.35) * haloRadius * 1.4
+        );
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
 
       const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, haloRadius);
-      halo.addColorStop(0, 'rgba(235, 249, 255, 0.55)');
+      halo.addColorStop(0, 'rgba(242, 251, 255, 0.62)');
       halo.addColorStop(0.28, P.sunHalo);
       halo.addColorStop(1, 'rgba(166, 220, 245, 0)');
 
@@ -318,6 +394,20 @@
       ctx.beginPath();
       ctx.arc(sunX, sunY, discRadius, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    _drawPolarClouds(ctx, width, height, cameraX) {
+      const parallax = cameraX * 0.045;
+      for (const cloud of this.clouds) {
+        const cx = (((cloud.xNorm * width - parallax) % (width + 320)) + (width + 320)) % (width + 320) - 160;
+        const cy = cloud.yRatio * height;
+        ctx.fillStyle = `rgba(216, 242, 255, ${cloud.alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, cloud.width * 0.5, cloud.height * 0.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - cloud.width * 0.24, cy + 3, cloud.width * 0.3, cloud.height * 0.38, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + cloud.width * 0.26, cy + 2, cloud.width * 0.28, cloud.height * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     _drawMountainLayers(ctx, width, horizonY, cameraX) {
@@ -347,6 +437,19 @@
         { x: 1.0, y: 0.83 }
       ];
 
+      const glacierSpires = [
+        { x: 0, y: 0.94 },
+        { x: 0.08, y: 0.71 },
+        { x: 0.16, y: 0.88 },
+        { x: 0.29, y: 0.65 },
+        { x: 0.38, y: 0.89 },
+        { x: 0.54, y: 0.69 },
+        { x: 0.67, y: 0.90 },
+        { x: 0.80, y: 0.64 },
+        { x: 0.90, y: 0.87 },
+        { x: 1.0, y: 0.94 }
+      ];
+
       const nearPeaks = [
         { x: 0, y: 0.90 },
         { x: 0.12, y: 0.56 },
@@ -364,14 +467,21 @@
         snowCapDepth: 0.28
       });
 
-      this._drawTiledMountainRange(ctx, tileW, width, horizonY, cameraX * 0.16, midPeaks, {
+      this._drawTiledMountainRange(ctx, tileW, width, horizonY, cameraX * 0.15, midPeaks, {
         litColor: P.mountainMidLit,
         shadowColor: P.mountainMidShadow,
         snowColor: 'rgba(238, 248, 255, 0.85)',
         snowCapDepth: 0.34
       });
 
-      this._drawTiledMountainRange(ctx, tileW, width, horizonY, cameraX * 0.27, nearPeaks, {
+      this._drawTiledMountainRange(ctx, tileW, width, horizonY, cameraX * 0.21, glacierSpires, {
+        litColor: '#82bddc',
+        shadowColor: '#37678c',
+        snowColor: 'rgba(244, 252, 255, 0.9)',
+        snowCapDepth: 0.42
+      });
+
+      this._drawTiledMountainRange(ctx, tileW, width, horizonY, cameraX * 0.28, nearPeaks, {
         litColor: P.mountainNearLit,
         shadowColor: P.mountainNearShadow,
         snowColor: P.mountainSnowCap,
@@ -448,15 +558,25 @@
       }
     }
 
-    _drawValleyMist(ctx, width, horizonY, elapsed) {
-      const mistOffset = Math.sin(elapsed * 0.22) * width * 0.025;
-      const mistGrad = ctx.createLinearGradient(0, horizonY * 0.72, 0, horizonY * 1.05);
+    _drawValleyMist(ctx, width, horizonY, elapsed, cameraX) {
+      const mistOffset = Math.sin(elapsed * 0.22 - cameraX * 0.001) * width * 0.03;
+      const mistGrad = ctx.createLinearGradient(0, horizonY * 0.7, 0, horizonY * 1.05);
       mistGrad.addColorStop(0, 'rgba(180, 224, 248, 0)');
-      mistGrad.addColorStop(0.55, 'rgba(206, 236, 252, 0.24)');
+      mistGrad.addColorStop(0.55, 'rgba(206, 236, 252, 0.28)');
       mistGrad.addColorStop(1, 'rgba(220, 242, 255, 0)');
 
       ctx.fillStyle = mistGrad;
-      ctx.fillRect(-40 + mistOffset, horizonY * 0.72, width + 80, horizonY * 0.35);
+      ctx.fillRect(-50 + mistOffset, horizonY * 0.7, width + 100, horizonY * 0.36);
+    }
+
+    _drawForegroundMistBand(ctx, width, horizonY, elapsed, cameraX) {
+      const mistOffset = Math.cos(elapsed * 0.3 - cameraX * 0.0018) * width * 0.035;
+      const bandGrad = ctx.createLinearGradient(0, horizonY - 46, 0, horizonY + 28);
+      bandGrad.addColorStop(0, 'rgba(218, 244, 255, 0)');
+      bandGrad.addColorStop(0.5, 'rgba(225, 246, 255, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(225, 246, 255, 0)');
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(-60 + mistOffset, horizonY - 46, width + 120, 74);
     }
 
     _drawDistantTreeline(ctx, width, horizonY, cameraX) {
@@ -489,14 +609,14 @@
 
     _drawParallaxMidPines(ctx, width, horizonY, elapsed, cameraX) {
       const tileW = Math.max(width, 1280);
-      const scrollX = cameraX * 0.52;
+      const scrollX = cameraX * 0.54;
       const startX = -((scrollX % tileW + tileW) % tileW);
 
       for (let tileOffset = startX; tileOffset < width; tileOffset += tileW) {
         for (const tree of this.parallaxPines) {
           const x = tileOffset + tree.xNorm * tileW;
           if (x < -120 || x > width + 120) continue;
-          const treeH = 110 * tree.scale;
+          const treeH = 114 * tree.scale;
           const sway = Math.sin(elapsed * 1.1 + tree.phase) * (2.2 * tree.scale);
           this.drawPineTree(ctx, x, horizonY + 14, treeH, sway, tree.depth);
         }
@@ -603,13 +723,17 @@
       const trunkW = Math.max(4, height * 0.08);
       const trunkH = height * 0.16;
 
-      ctx.fillStyle = 'rgba(98, 148, 182, 0.35)';
+      ctx.fillStyle = 'rgba(98, 148, 182, 0.32)';
       ctx.beginPath();
       ctx.ellipse(baseX, baseY + 2, height * 0.26, Math.max(3, height * 0.045), 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = P.treeTrunk;
       ctx.fillRect(baseX - trunkW * 0.5, baseY - trunkH, trunkW, trunkH + 2);
+
+      // Subtle bark highlight
+      ctx.fillStyle = 'rgba(130, 108, 96, 0.35)';
+      ctx.fillRect(baseX, baseY - trunkH, trunkW * 0.35, trunkH);
 
       const tiers = 4;
       for (let i = 0; i < tiers; i += 1) {
@@ -687,6 +811,27 @@
         ctx.closePath();
         ctx.fill();
       }
+    }
+
+    _drawWindStreaks(ctx, width, height, elapsed) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const streak of this.windStreaks) {
+        const x = streak.xNorm * width;
+        const y = streak.yRatio * height + Math.sin(elapsed * 1.4 + streak.phase) * 8;
+        ctx.strokeStyle = `rgba(222, 245, 255, ${streak.alpha.toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(
+          x + streak.length * 0.5,
+          y - 6,
+          x + streak.length,
+          y - 2
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _drawSpindrift(ctx, width, height, horizonY) {
