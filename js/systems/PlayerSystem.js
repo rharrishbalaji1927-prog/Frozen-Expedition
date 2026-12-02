@@ -33,6 +33,7 @@
         isGrounded: false,
         onIce: false,
         groundCollider: null,
+        jumpBufferTimer: 0,
         invulnTimer: 0,
         hitFlashTimer: 0,
         windForceX: 0,
@@ -64,6 +65,7 @@
       this.player.isGrounded = false;
       this.player.onIce = false;
       this.player.groundCollider = null;
+      this.player.jumpBufferTimer = 0;
       this.player.invulnTimer = 0;
       this.player.hitFlashTimer = 0;
       this.player.windForceX = 0;
@@ -73,6 +75,14 @@
       this.player.runCycle = 0;
       this.player.stepDustTimer = 0;
       this.player.anim = this.renderer.createAnimState(1);
+
+      const collisionSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('CollisionSystem')
+          : null;
+      if (collisionSystem && typeof collisionSystem.probeGrounded === 'function') {
+        collisionSystem.probeGrounded(this.player);
+      }
     }
 
     update(dt, gameState) {
@@ -87,13 +97,24 @@
       p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       const preImpactVy = p.vy;
 
-      // Carry player smoothly when standing on a moving platform
-      if (p.isGrounded && p.groundCollider && (p.groundCollider.dx || p.groundCollider.dy)) {
-        p.x += p.groundCollider.dx || 0;
-        p.y += p.groundCollider.dy || 0;
-        if (levelSystem) {
-          p.x = Math.max(0, Math.min(levelSystem.getLevelWidth() - p.width, p.x));
+      // Detach cleanly if platform broke, otherwise carry player smoothly with moving platform
+      if (p.isGrounded && p.groundCollider) {
+        if (p.groundCollider.disabled) {
+          p.groundCollider = null;
+          p.isGrounded = false;
+          p.onIce = false;
+        } else if (p.groundCollider.dx || p.groundCollider.dy) {
+          p.x += p.groundCollider.dx || 0;
+          p.y += p.groundCollider.dy || 0;
+          if (levelSystem) {
+            p.x = Math.max(0, Math.min(levelSystem.getLevelWidth() - p.width, p.x));
+          }
         }
+      }
+
+      // Refresh current ground surface (handles snow/ice seams cleanly while already grounded)
+      if (p.isGrounded && collisionSystem && typeof collisionSystem.probeGrounded === 'function') {
+        collisionSystem.probeGrounded(p);
       }
 
       // 1. Horizontal input with smooth acceleration & deceleration (slippery on ice)
@@ -126,21 +147,42 @@
         p.windForceX = 0;
       }
 
-      // 2. Ground-only jump + variable jump height on early release
+      // 2. Ground-only jump (with crisp pre-land buffer, never airborne) & variable jump height
+      if (input && input.justPressed('jump')) {
+        p.jumpBufferTimer = PLAYER_CONFIG.JUMP_BUFFER_SECONDS || 0.09;
+      } else {
+        p.jumpBufferTimer = Math.max(0, (p.jumpBufferTimer || 0) - dt);
+      }
+
+      if (input && input.justReleased('jump')) {
+        p.jumpBufferTimer = 0;
+        if (p.vy < 0) {
+          p.vy *= PLAYER_CONFIG.JUMP_CUT_MULTIPLIER;
+        }
+      }
+
       let justJumped = false;
-      if (input && input.justPressed('jump') && p.isGrounded) {
+      if (p.jumpBufferTimer > 0 && p.isGrounded) {
         p.vy = PLAYER_CONFIG.JUMP_VELOCITY;
         p.isGrounded = false;
+        p.groundCollider = null;
+        p.jumpBufferTimer = 0;
         justJumped = true;
         this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 7, 1);
       }
 
-      if (input && input.justReleased('jump') && p.vy < 0) {
-        p.vy *= PLAYER_CONFIG.JUMP_CUT_MULTIPLIER;
+      // 3. Natural gravity curve: lighter apex float while held, snappier descent
+      let gravityMult = 1;
+      if (
+        !p.isGrounded &&
+        Math.abs(p.vy) <= (PLAYER_CONFIG.APEX_VELOCITY_THRESHOLD || 110) &&
+        input &&
+        input.isHeld('jump')
+      ) {
+        gravityMult = PLAYER_CONFIG.APEX_GRAVITY_MULTIPLIER || 0.78;
+      } else if (p.vy >= 0) {
+        gravityMult = PLAYER_CONFIG.FALL_GRAVITY_MULTIPLIER;
       }
-
-      // 3. Gravity with slightly snappier descent
-      const gravityMult = p.vy >= 0 ? PLAYER_CONFIG.FALL_GRAVITY_MULTIPLIER : 1;
       p.vy = Math.min(
         PLAYER_CONFIG.MAX_FALL_SPEED,
         p.vy + PLAYER_CONFIG.GRAVITY * gravityMult * dt
@@ -152,7 +194,12 @@
         : { landed: false, hitWall: false, hitCeiling: false };
 
       if (result.landed) {
-        this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, 9, 1.15);
+        const impactStrength = Math.min(1.35, Math.max(0.65, preImpactVy / 460));
+        const dustCount = Math.min(12, Math.max(5, Math.round(preImpactVy / 75)));
+        this._spawnSnowBurst(p.x + p.width * 0.5, p.y + p.height, dustCount, impactStrength);
+        if (!p.onIce && axis === 0 && Math.abs(p.vx) < 8) {
+          p.vx = 0;
+        }
       }
 
       // 5. Safety respawn + cold-shock damage if player falls into a gap below level floor

@@ -35,17 +35,22 @@
 
     /**
      * Move an entity with sub-stepped X then Y axis AABB collision resolution.
+     * Prevents platform tunneling, handles rising/descending moving platforms cleanly,
+     * and probes ground contact accurately even at zero vertical velocity.
      * @param {{x:number,y:number,width:number,height:number,vx:number,vy:number,isGrounded:boolean}} entity
      * @param {number} dt
-     * @returns {{ landed: boolean, hitWall: boolean, hitCeiling: boolean }}
+     * @returns {{ landed: boolean, hitWall: boolean, hitCeiling: boolean, groundCollider: Object|null }}
      */
     moveAndCollide(entity, dt) {
+      const { PLAYER_CONFIG } = FrozenExpedition.Config;
+      const snapTol = (PLAYER_CONFIG && PLAYER_CONFIG.PLATFORM_SNAP_TOLERANCE) || 8;
       const wasGrounded = entity.isGrounded;
+      const startBottom = entity.y + entity.height;
       const totalDx = entity.vx * dt;
       const totalDy = entity.vy * dt;
 
       const maxTravel = Math.max(Math.abs(totalDx), Math.abs(totalDy));
-      const subSteps = Math.max(1, Math.ceil(maxTravel / 8));
+      const subSteps = Math.max(1, Math.ceil(maxTravel / 6));
       const stepDx = totalDx / subSteps;
       const stepDy = totalDy / subSteps;
 
@@ -70,6 +75,13 @@
 
         for (const box of this.colliders) {
           if (box.disabled || !this._overlaps(entity, box)) continue;
+          // Do not clip horizontally against top-edges of platforms the entity is above or landing onto
+          if (
+            (box.type === 'platform' || box.type === 'cracked_ice') &&
+            startBottom <= box.y - (box.dy || 0) + snapTol
+          ) {
+            continue;
+          }
           if (stepDx > 0) {
             entity.x = box.x - entity.width;
             entity.vx = 0;
@@ -82,20 +94,40 @@
         }
 
         // 2. Vertical movement & ground/platform/ceiling resolution
+        const preStepBottom = entity.y + entity.height;
         entity.y += stepDy;
 
         for (const box of this.colliders) {
           if (box.disabled || !this._overlaps(entity, box)) continue;
+          const isPlatform = box.type === 'platform' || box.type === 'cracked_ice';
+          const prevBoxTop = box.y - (box.dy || 0);
+
           if (stepDy >= 0) {
             entity.y = box.y - entity.height;
             entity.vy = 0;
             groundedThisFrame = true;
             groundCollider = box;
-          } else if (stepDy < 0) {
+          } else if (isPlatform && preStepBottom <= prevBoxTop + snapTol) {
+            // Rising moving platform swept up into entity's feet: land smoothly on top
+            entity.y = box.y - entity.height;
+            entity.vy = 0;
+            groundedThisFrame = true;
+            groundCollider = box;
+          } else {
             entity.y = box.y + box.height;
             entity.vy = 0;
             hitCeiling = true;
           }
+        }
+      }
+
+      if (!groundedThisFrame && entity.vy >= 0) {
+        const support = this._findGroundSupport(entity);
+        if (support) {
+          entity.y = support.y - entity.height;
+          entity.vy = 0;
+          groundedThisFrame = true;
+          groundCollider = support;
         }
       }
 
@@ -113,6 +145,35 @@
       }
 
       return { landed, hitWall, hitCeiling, groundCollider };
+    }
+
+    /**
+     * Probe directly beneath an entity's feet to keep isGrounded accurate at rest or on spawn.
+     * @param {{x:number,y:number,width:number,height:number,isGrounded?:boolean,groundCollider?:Object|null,onIce?:boolean}} entity
+     * @returns {Object|null}
+     */
+    probeGrounded(entity) {
+      const support = this._findGroundSupport(entity);
+      entity.isGrounded = Boolean(support);
+      entity.groundCollider = support;
+      entity.onIce = Boolean(support && support.surface === 'ice');
+      return support;
+    }
+
+    _findGroundSupport(entity) {
+      const probeBox = {
+        x: entity.x + 2,
+        y: entity.y + entity.height,
+        width: Math.max(4, entity.width - 4),
+        height: 2
+      };
+      for (const box of this.colliders) {
+        if (box.disabled) continue;
+        if (Math.abs(entity.y + entity.height - box.y) <= 2 && this._overlaps(probeBox, box)) {
+          return box;
+        }
+      }
+      return null;
     }
 
     _overlaps(a, b) {
