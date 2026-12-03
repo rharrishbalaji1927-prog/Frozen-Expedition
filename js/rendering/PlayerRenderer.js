@@ -274,6 +274,14 @@
         ctx.arc(centerX, bottomY - 29, 28 + (0.36 - Math.min(0.36, player.healFlashTimer)) * 22, 0, Math.PI * 2);
         ctx.stroke();
       }
+      if (player.isWarmthCritical && !player.isDead) {
+        const frostPulse = 0.55 + 0.45 * Math.sin((player.animTime || 0) * 7.5);
+        ctx.strokeStyle = `rgba(136, 236, 255, ${(0.34 + 0.28 * frostPulse).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY - 29, 27 + frostPulse * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (player.invulnTimer > 0) {
         ctx.strokeStyle = 'rgba(255, 198, 178, 0.38)';
         ctx.lineWidth = 1.8;

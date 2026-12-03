@@ -45,6 +45,8 @@
       this._hurtTimer = null;
       this._healTimer = null;
       this._checkpointTimer = null;
+      this._wasWarmthCritical = false;
+      this._lastWarmthAlertMs = 0;
 
       // Survival meters
       this.healthValueEl = document.getElementById('health-value');
@@ -56,6 +58,7 @@
       this.warmthValueEl = document.getElementById('warmth-value');
       this.warmthFillEl = document.getElementById('warmth-fill');
       this.warmthBarEl = document.getElementById('warmth-bar');
+      this.warmthWarningEl = document.getElementById('warmth-warning');
 
       // Inventory buttons & quantities
       this.foodCountEl = document.getElementById('food-count');
@@ -399,16 +402,49 @@
       this._setMeter(this.hungerValueEl, this.hungerFillEl, this.hungerBarEl, stats.hunger, stats.maxHunger || 100);
       this._setMeter(this.warmthValueEl, this.warmthFillEl, this.warmthBarEl, stats.warmth, stats.maxWarmth || 100);
 
+      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const threshold = (SURVIVAL_CONFIG && SURVIVAL_CONFIG.WARMTH_CRITICAL_THRESHOLD) || 20;
+      const isWarmthCritical = Boolean(
+        !stats.isDead &&
+          (stats.isWarmthCritical !== undefined ? stats.isWarmthCritical : stats.warmth <= threshold)
+      );
+
       if (this.warmthBarEl) {
         const warmthPct = (stats.warmth / Math.max(1, stats.maxWarmth || 100)) * 100;
         this.warmthBarEl.classList.toggle('is-wind-chill', Boolean(stats.inWindZone || stats.inColdZone));
         this.warmthBarEl.classList.toggle('is-cold-zone', Boolean(stats.inColdZone));
         this.warmthBarEl.classList.toggle('is-low', warmthPct <= 25);
+        this.warmthBarEl.classList.toggle('is-warmth-critical', isWarmthCritical);
+      }
+
+      if (this.warmthWarningEl) {
+        this.warmthWarningEl.hidden = !isWarmthCritical;
+        if (isWarmthCritical) {
+          this.warmthWarningEl.textContent =
+            stats.warmth <= 0 ? 'Hypothermia! Burn Wood [3]' : 'Freezing! Burn Wood [3]';
+        }
       }
 
       if (this.hudRootEl) {
         this.hudRootEl.classList.toggle('is-critical', Boolean(stats.isCritical));
+        this.hudRootEl.classList.toggle('is-warmth-critical', isWarmthCritical);
       }
+
+      const isPlaying = Boolean(this.gameState && this.gameState.isPlaying());
+      if (isWarmthCritical && isPlaying) {
+        const now = typeof global.performance !== 'undefined' ? global.performance.now() : Date.now();
+        if (!this._wasWarmthCritical) {
+          this._lastWarmthAlertMs = now;
+          this._announce('Warning: Body warmth critically low! Burn wood to stay warm.');
+          this._playWarmthWarningAudio();
+        } else if (now - this._lastWarmthAlertMs >= 4500) {
+          this._lastWarmthAlertMs = now;
+          this._playWarmthWarningAudio();
+        }
+      } else if (!isWarmthCritical) {
+        this._lastWarmthAlertMs = 0;
+      }
+      this._wasWarmthCritical = isWarmthCritical;
     }
 
     _setMeter(valueEl, fillEl, barEl, current, max) {
@@ -576,6 +612,40 @@
         }, 480);
       }
       this._announce('Checkpoint reached! Respawn point saved.');
+    }
+
+    /**
+     * Play a subtle icy warning pulse using Web Audio when body warmth becomes critically low.
+     */
+    _playWarmthWarningAudio() {
+      try {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!this._audioCtx) {
+          this._audioCtx = new AudioCtx();
+        }
+        const ctx = this._audioCtx;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          ctx.resume().catch(() => {});
+        }
+        const now = ctx.currentTime;
+        const notes = [392, 311.13];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.22);
+        });
+      } catch (_err) {
+        // Ignore audio errors when unsupported or blocked.
+      }
     }
 
     _toggleOverlay(el, visible) {

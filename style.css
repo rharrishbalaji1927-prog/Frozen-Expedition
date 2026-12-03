@@ -259,6 +259,15 @@ body {
   box-shadow: inset 0 0 85px rgba(230, 57, 70, 0.42);
 }
 
+.hud-root.is-warmth-critical::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 115px rgba(108, 224, 255, 0.52);
+  border: 2px solid rgba(152, 238, 255, 0.35);
+}
+
 .hud-root.is-hurt::after {
   content: "";
   position: absolute;
@@ -373,6 +382,34 @@ body {
 
 .vital-track.is-low {
   box-shadow: 0 0 0 1px rgba(255, 118, 128, 0.55);
+}
+
+.vital-track.is-warmth-critical {
+  box-shadow: 0 0 0 1.5px rgba(128, 235, 255, 0.9), 0 0 12px rgba(102, 220, 255, 0.55);
+}
+
+.vital-track.is-warmth-critical .vital-fill--warmth {
+  background: linear-gradient(90deg, #98f3ff 0%, #ffffff 100%);
+  box-shadow: 0 0 12px rgba(152, 243, 255, 0.9);
+}
+
+.warmth-warning {
+  margin: 0.15rem 0 0;
+  padding: 0.14rem 0.42rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(132, 232, 255, 0.72);
+  background: rgba(12, 48, 78, 0.88);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #cff6ff;
+  text-align: center;
+  box-shadow: 0 0 10px rgba(96, 218, 255, 0.35);
+}
+
+.warmth-warning[hidden] {
+  display: none;
 }
 
 .hud-inventory {

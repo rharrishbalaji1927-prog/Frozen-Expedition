@@ -44,6 +44,7 @@
         maxHealth: PLAYER_CONFIG.MAX_HEALTH || 100,
         health: PLAYER_CONFIG.MAX_HEALTH || 100,
         isDead: false,
+        isWarmthCritical: false,
         windForceX: 0,
         inWindZone: false,
         inColdZone: false,
@@ -83,6 +84,7 @@
       this.player.invulnTimer = 0;
       this.player.hitFlashTimer = 0;
       this.player.healFlashTimer = 0;
+      this.player.isWarmthCritical = false;
       this.player.windForceX = 0;
       this.player.inWindZone = false;
       this.player.inColdZone = false;

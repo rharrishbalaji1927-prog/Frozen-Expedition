@@ -131,8 +131,12 @@
         inWindZone,
         inColdZone,
         onIce,
+        isWarmthCritical: this.warmth <= (SURVIVAL_CONFIG.WARMTH_CRITICAL_THRESHOLD || 20),
         isDead: this.isDead,
-        isCritical: this.health <= 30 || this.warmth <= 20 || this.hunger <= 20
+        isCritical:
+          this.health <= 30 ||
+          this.warmth <= (SURVIVAL_CONFIG.WARMTH_CRITICAL_THRESHOLD || 20) ||
+          this.hunger <= 20
       };
     }
 
@@ -334,6 +338,7 @@
         playerSystem.player.health = this.health;
         playerSystem.player.maxHealth = this.maxHealth;
         playerSystem.player.isDead = this.isDead;
+        playerSystem.player.isWarmthCritical = Boolean(stats.isWarmthCritical);
       }
       if (this.context && this.context.eventBus) {
         this.context.eventBus.emit(FrozenExpedition.Config.EVENTS.SURVIVAL_UPDATED, stats);
