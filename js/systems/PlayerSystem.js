@@ -46,6 +46,7 @@
         isDead: false,
         windForceX: 0,
         inWindZone: false,
+        inColdZone: false,
         state: 'idle',
         animTime: 0,
         runCycle: 0,
@@ -84,6 +85,7 @@
       this.player.healFlashTimer = 0;
       this.player.windForceX = 0;
       this.player.inWindZone = false;
+      this.player.inColdZone = false;
       this.player.state = 'idle';
       this.player.animTime = 0;
       this.player.runCycle = 0;

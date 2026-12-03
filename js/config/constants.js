@@ -87,7 +87,29 @@
       4: 2.95,
       5: 3.45
     }),
-    WIND_WARMTH_MULTIPLIER: 1.85,
+    WIND_WARMTH_MULTIPLIER: 1.4,
+    WIND_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
+      1: 1.18,
+      2: 1.22,
+      3: 1.3,
+      4: 1.4,
+      5: 1.5
+    }),
+    COLD_ZONE_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
+      1: 1.1,
+      2: 1.16,
+      3: 1.22,
+      4: 1.28,
+      5: 1.34
+    }),
+    ICE_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
+      1: 1.0,
+      2: 1.08,
+      3: 1.12,
+      4: 1.16,
+      5: 1.2
+    }),
+    MAX_ENV_WARMTH_MULTIPLIER: 1.75,
     STARVATION_DAMAGE_PER_SEC: 4.5,
     HYPOTHERMIA_DAMAGE_PER_SEC: 5.5,
     CHASM_FALL_DAMAGE: 15,

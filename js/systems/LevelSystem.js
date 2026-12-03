@@ -27,6 +27,7 @@
       this.spikes = [];
       this.fallingIcicles = [];
       this.windZones = [];
+      this.coldZones = [];
       this.switches = [];
       this.gates = [];
       this.sparkleParticles = [];
@@ -199,6 +200,13 @@
         width: wz.width,
         height: wz.height,
         forceX: wz.forceX || -145
+      }));
+
+      this.coldZones = (this.levelData.coldZones || []).map((cz) => ({
+        x: cz.x,
+        y: cz.y,
+        width: cz.width,
+        height: cz.height
       }));
 
       this.switches = (this.levelData.switches || []).map((sw) => ({
@@ -376,6 +384,14 @@
           { type: 'frost_crawler', x: 3500, y: groundY - 32, minX: 3425, maxX: 3720, dir: -1 }
         ],
 
+        windZones: [
+          { x: 1080, y: 240, width: 320, height: 320, forceX: -65 }
+        ],
+
+        coldZones: [
+          { x: 2820, y: 240, width: 300, height: 322 }
+        ],
+
         crystals: [
           { x: 486, y: groundY - 102 },
           { x: 825, y: 424 },
@@ -497,6 +513,15 @@
           { type: 'frost_crawler', x: 1810, y: groundY - 32, minX: 1315, maxX: 1945, dir: -1 },
           { type: 'storm_wraith', x: 2610, y: groundY - 210, minX: 2490, maxX: 2820, dir: 1 },
           { type: 'ice_sentinel', x: 3000, y: 205, minX: 2890, maxX: 3100, dir: -1, fireMode: 'spread' }
+        ],
+
+        windZones: [
+          { x: 1420, y: 210, width: 340, height: 350, forceX: -100 }
+        ],
+
+        coldZones: [
+          { x: 800, y: 240, width: 420, height: 322 },
+          { x: 2560, y: 220, width: 360, height: 342 }
         ],
 
         switches: [
@@ -639,6 +664,11 @@
         windZones: [
           { x: 740, y: 220, width: 390, height: 340, forceX: -155 },
           { x: 2580, y: 200, width: 580, height: 360, forceX: -165 }
+        ],
+
+        coldZones: [
+          { x: 1320, y: 220, width: 300, height: 342 },
+          { x: 3695, y: 220, width: 325, height: 342 }
         ],
 
         switches: [
@@ -786,6 +816,11 @@
         windZones: [
           { x: 720, y: 200, width: 580, height: 360, forceX: -165 },
           { x: 2980, y: 190, width: 800, height: 370, forceX: -175 }
+        ],
+
+        coldZones: [
+          { x: 1560, y: 200, width: 460, height: 362 },
+          { x: 3820, y: 210, width: 320, height: 352 }
         ],
 
         // Multi-step dual-switch puzzle: both switches required for Summit Gate
@@ -1154,6 +1189,7 @@
       const viewRight = viewLeft + viewWidth;
 
       this._renderChasmMist(ctx, viewLeft, viewRight);
+      this._renderColdZones(ctx, viewLeft, viewRight);
       this._renderWindZones(ctx, viewLeft, viewRight);
       this._renderLandmarks(ctx, viewLeft, viewRight);
       this._renderWorldTrees(ctx, viewLeft, viewRight);
@@ -1231,6 +1267,14 @@
         if (this._aabbOverlap(player, wz)) {
           player.inWindZone = true;
           player.windForceX = wz.forceX;
+          break;
+        }
+      }
+
+      player.inColdZone = false;
+      for (const cz of this.coldZones) {
+        if (this._aabbOverlap(player, cz)) {
+          player.inColdZone = true;
           break;
         }
       }
@@ -1881,6 +1925,27 @@
         ctx.moveTo(px + 6, py + 1.5);
         ctx.lineTo(px + plat.width - 6, py + 1.5);
         ctx.stroke();
+      }
+    }
+
+    _renderColdZones(ctx, viewLeft, viewRight) {
+      for (const cz of this.coldZones) {
+        if (!this._isVisible(cz.x, cz.width, viewLeft, viewRight, 80)) continue;
+        const grad = ctx.createLinearGradient(0, cz.y, 0, cz.y + cz.height);
+        grad.addColorStop(0, 'rgba(128, 214, 255, 0)');
+        grad.addColorStop(0.55, 'rgba(128, 214, 255, 0.1)');
+        grad.addColorStop(1, 'rgba(156, 232, 255, 0.24)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cz.x, cz.y, cz.width, cz.height);
+
+        ctx.fillStyle = 'rgba(220, 248, 255, 0.45)';
+        for (let i = 0; i < 6; i += 1) {
+          const px = cz.x + ((i * 67 + this.animTime * 22) % cz.width);
+          const py = cz.y + cz.height - 24 - ((i * 43 + this.animTime * 18) % 90);
+          ctx.beginPath();
+          ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 

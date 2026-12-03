@@ -69,6 +69,41 @@
       return SURVIVAL_CONFIG.WARMTH_DECAY_PER_SEC;
     }
 
+    /**
+     * Resolve progressive environmental chill multiplier from wind exposure,
+     * cold pockets, and ice contact, safely capped to avoid sudden spikes.
+     * @param {number} [levelId]
+     * @param {{inWindZone?:boolean,inColdZone?:boolean,onIce?:boolean}} [player]
+     * @returns {number}
+     */
+    getEnvironmentalWarmthMultiplier(levelId = this._getCurrentLevelId(), player = null) {
+      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const normalized = Math.max(1, Math.min(5, Number(levelId) || 1));
+      const p =
+        player ||
+        (this.context && this.context.systemRegistry && this.context.systemRegistry.get('PlayerSystem')
+          ? this.context.systemRegistry.get('PlayerSystem').player
+          : null);
+      if (!p) return 1;
+
+      const windByLevel = SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER_BY_LEVEL;
+      const coldByLevel = SURVIVAL_CONFIG.COLD_ZONE_WARMTH_MULTIPLIER_BY_LEVEL;
+      const iceByLevel = SURVIVAL_CONFIG.ICE_WARMTH_MULTIPLIER_BY_LEVEL;
+
+      const windBonus = p.inWindZone
+        ? Math.max(0, ((windByLevel && windByLevel[normalized]) || SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER || 1.35) - 1)
+        : 0;
+      const coldBonus = p.inColdZone
+        ? Math.max(0, ((coldByLevel && coldByLevel[normalized]) || 1.2) - 1)
+        : 0;
+      const iceBonus = p.onIce
+        ? Math.max(0, ((iceByLevel && iceByLevel[normalized]) || 1.1) - 1)
+        : 0;
+
+      const maxMult = SURVIVAL_CONFIG.MAX_ENV_WARMTH_MULTIPLIER || 1.75;
+      return Math.min(maxMult, 1 + windBonus + coldBonus + iceBonus);
+    }
+
     getStats() {
       const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
       const levelId = this._getCurrentLevelId();
@@ -77,10 +112,11 @@
         this.context && this.context.systemRegistry
           ? this.context.systemRegistry.get('PlayerSystem')
           : null;
-      const inWindZone = Boolean(
-        playerSystem && playerSystem.player && playerSystem.player.inWindZone
-      );
-      const windMult = inWindZone ? SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER || 1.85 : 1;
+      const player = playerSystem ? playerSystem.player : null;
+      const inWindZone = Boolean(player && player.inWindZone);
+      const inColdZone = Boolean(player && player.inColdZone);
+      const onIce = Boolean(player && player.onIce);
+      const envMult = this.getEnvironmentalWarmthMultiplier(levelId, player);
       return {
         health: this.health,
         hunger: this.hunger,
@@ -90,8 +126,11 @@
         maxWarmth: SURVIVAL_CONFIG.MAX_WARMTH,
         levelId,
         warmthDecayRate: baseWarmthRate,
-        effectiveWarmthDecayRate: baseWarmthRate * windMult,
+        environmentWarmthMultiplier: envMult,
+        effectiveWarmthDecayRate: baseWarmthRate * envMult,
         inWindZone,
+        inColdZone,
+        onIce,
         isDead: this.isDead,
         isCritical: this.health <= 30 || this.warmth <= 20 || this.hunger <= 20
       };
@@ -101,18 +140,17 @@
       if (this.isDead || !gameState || !gameState.isPlaying()) return;
 
       const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const levelId = this._getCurrentLevelId();
       const playerSystem =
         this.context && this.context.systemRegistry
           ? this.context.systemRegistry.get('PlayerSystem')
           : null;
-      const inWind = Boolean(
-        playerSystem && playerSystem.player && playerSystem.player.inWindZone
-      );
-      const baseWarmthRate = this.getWarmthDecayRate();
-      const warmthMult = inWind ? SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER || 1.85 : 1;
+      const player = playerSystem ? playerSystem.player : null;
+      const baseWarmthRate = this.getWarmthDecayRate(levelId);
+      const envMult = this.getEnvironmentalWarmthMultiplier(levelId, player);
 
       this.hunger = Math.max(0, this.hunger - SURVIVAL_CONFIG.HUNGER_DECAY_PER_SEC * dt);
-      this.warmth = Math.max(0, this.warmth - baseWarmthRate * warmthMult * dt);
+      this.warmth = Math.max(0, this.warmth - baseWarmthRate * envMult * dt);
 
       if (gameState.levelTimeRemaining <= 0) {
         this.applyDamage(
@@ -217,6 +255,7 @@
           : null;
       if (playerSystem && playerSystem.player) {
         playerSystem.player.inWindZone = false;
+        playerSystem.player.inColdZone = false;
         playerSystem.player.windForceX = 0;
       }
       if (this.context && this.context.gameState) {

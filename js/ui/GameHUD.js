@@ -401,7 +401,8 @@
 
       if (this.warmthBarEl) {
         const warmthPct = (stats.warmth / Math.max(1, stats.maxWarmth || 100)) * 100;
-        this.warmthBarEl.classList.toggle('is-wind-chill', Boolean(stats.inWindZone));
+        this.warmthBarEl.classList.toggle('is-wind-chill', Boolean(stats.inWindZone || stats.inColdZone));
+        this.warmthBarEl.classList.toggle('is-cold-zone', Boolean(stats.inColdZone));
         this.warmthBarEl.classList.toggle('is-low', warmthPct <= 25);
       }
 
