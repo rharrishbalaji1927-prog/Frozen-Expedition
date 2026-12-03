@@ -22,15 +22,65 @@
       this.warmth = SURVIVAL_CONFIG.MAX_WARMTH;
       this.isDead = false;
       this.lastDamageCause = '';
+      this._levelListenerBound = false;
     }
 
     init(context) {
       this.context = context;
+      if (this.context && this.context.eventBus && !this._levelListenerBound) {
+        this._levelListenerBound = true;
+        this.context.eventBus.on(FrozenExpedition.Config.EVENTS.LEVEL_CHANGED, () => {
+          this._syncAndEmit();
+        });
+      }
       this.reset();
+    }
+
+    _getCurrentLevelId() {
+      const levelSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('LevelSystem')
+          : null;
+      if (levelSystem && typeof levelSystem.getCurrentLevelInfo === 'function') {
+        const info = levelSystem.getCurrentLevelInfo();
+        if (info && typeof info.id === 'number') {
+          return Math.max(1, Math.min(5, info.id));
+        }
+      }
+      const gameState = this.context ? this.context.gameState : null;
+      if (gameState && typeof gameState.currentLevelId === 'number') {
+        return Math.max(1, Math.min(5, gameState.currentLevelId));
+      }
+      return 1;
+    }
+
+    /**
+     * Resolve progressive warmth decay rate (units/sec) for the active level.
+     * @param {number} [levelId]
+     * @returns {number}
+     */
+    getWarmthDecayRate(levelId = this._getCurrentLevelId()) {
+      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const byLevel = SURVIVAL_CONFIG.WARMTH_DECAY_BY_LEVEL;
+      const normalized = Math.max(1, Math.min(5, Number(levelId) || 1));
+      if (byLevel && typeof byLevel[normalized] === 'number') {
+        return byLevel[normalized];
+      }
+      return SURVIVAL_CONFIG.WARMTH_DECAY_PER_SEC;
     }
 
     getStats() {
       const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const levelId = this._getCurrentLevelId();
+      const baseWarmthRate = this.getWarmthDecayRate(levelId);
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      const inWindZone = Boolean(
+        playerSystem && playerSystem.player && playerSystem.player.inWindZone
+      );
+      const windMult = inWindZone ? SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER || 1.85 : 1;
       return {
         health: this.health,
         hunger: this.hunger,
@@ -38,6 +88,10 @@
         maxHealth: this.maxHealth,
         maxHunger: SURVIVAL_CONFIG.MAX_HUNGER,
         maxWarmth: SURVIVAL_CONFIG.MAX_WARMTH,
+        levelId,
+        warmthDecayRate: baseWarmthRate,
+        effectiveWarmthDecayRate: baseWarmthRate * windMult,
+        inWindZone,
         isDead: this.isDead,
         isCritical: this.health <= 30 || this.warmth <= 20 || this.hunger <= 20
       };
@@ -51,11 +105,14 @@
         this.context && this.context.systemRegistry
           ? this.context.systemRegistry.get('PlayerSystem')
           : null;
-      const inWind = Boolean(playerSystem && playerSystem.player.inWindZone);
-      const warmthMult = inWind ? 1.85 : 1;
+      const inWind = Boolean(
+        playerSystem && playerSystem.player && playerSystem.player.inWindZone
+      );
+      const baseWarmthRate = this.getWarmthDecayRate();
+      const warmthMult = inWind ? SURVIVAL_CONFIG.WIND_WARMTH_MULTIPLIER || 1.85 : 1;
 
       this.hunger = Math.max(0, this.hunger - SURVIVAL_CONFIG.HUNGER_DECAY_PER_SEC * dt);
-      this.warmth = Math.max(0, this.warmth - SURVIVAL_CONFIG.WARMTH_DECAY_PER_SEC * warmthMult * dt);
+      this.warmth = Math.max(0, this.warmth - baseWarmthRate * warmthMult * dt);
 
       if (gameState.levelTimeRemaining <= 0) {
         this.applyDamage(
@@ -154,6 +211,14 @@
         this.warmth,
         (SURVIVAL_CONFIG && SURVIVAL_CONFIG.CHECKPOINT_MIN_WARMTH) || 65
       );
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      if (playerSystem && playerSystem.player) {
+        playerSystem.player.inWindZone = false;
+        playerSystem.player.windForceX = 0;
+      }
       if (this.context && this.context.gameState) {
         this.context.gameState.gameOverReason = '';
       }

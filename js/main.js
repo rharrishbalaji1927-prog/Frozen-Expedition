@@ -116,12 +116,16 @@
         enemySystem.resetNearPoint(cpPoint.x, cpPoint.y);
       }
       playerSystem.respawnAtCheckpoint(cpPoint);
+      survivalSystem._syncAndEmit();
       const viewport = canvasManager.getViewport();
       camera.updateViewport(viewport);
       camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);
       if (typeof levelSystem.playCheckpointChime === 'function') {
         levelSystem.playCheckpointChime(true);
       }
+      gameHUD.updateCrystals(levelSystem.getCollectedCrystals(), levelSystem.getTotalCrystals());
+      gameHUD.updateObjective(levelSystem.getObjectiveText());
+      gameHUD.updateInventory(inventorySystem.getAllCounts());
       gameState.setStatus(GAME_STATES.PLAYING);
       eventBus.emit(EVENTS.PLAYER_RESPAWNED, {
         checkpointId: cpPoint.checkpointId || null,
@@ -189,6 +193,7 @@
             transitionState.swapped = true;
             if (levelSystem.loadNextLevel()) {
               playerSystem.reset();
+              survivalSystem._syncAndEmit();
               const viewport = canvasManager.getViewport();
               camera.updateViewport(viewport);
               camera.follow(playerSystem.player, 0, levelSystem.getLevelWidth(), true);

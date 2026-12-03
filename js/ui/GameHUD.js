@@ -399,6 +399,12 @@
       this._setMeter(this.hungerValueEl, this.hungerFillEl, this.hungerBarEl, stats.hunger, stats.maxHunger || 100);
       this._setMeter(this.warmthValueEl, this.warmthFillEl, this.warmthBarEl, stats.warmth, stats.maxWarmth || 100);
 
+      if (this.warmthBarEl) {
+        const warmthPct = (stats.warmth / Math.max(1, stats.maxWarmth || 100)) * 100;
+        this.warmthBarEl.classList.toggle('is-wind-chill', Boolean(stats.inWindZone));
+        this.warmthBarEl.classList.toggle('is-low', warmthPct <= 25);
+      }
+
       if (this.hudRootEl) {
         this.hudRootEl.classList.toggle('is-critical', Boolean(stats.isCritical));
       }

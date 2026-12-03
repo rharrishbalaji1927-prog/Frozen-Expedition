@@ -366,6 +366,15 @@ body {
   box-shadow: 0 0 8px rgba(110, 231, 255, 0.45);
 }
 
+.vital-track.is-wind-chill .vital-fill--warmth {
+  background: linear-gradient(90deg, #1b78d6 0%, #aef4ff 100%);
+  box-shadow: 0 0 11px rgba(145, 240, 255, 0.78);
+}
+
+.vital-track.is-low {
+  box-shadow: 0 0 0 1px rgba(255, 118, 128, 0.55);
+}
+
 .hud-inventory {
   display: flex;
   align-items: center;
