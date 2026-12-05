@@ -228,7 +228,9 @@
           this._updateStormWraith(enemy, dt, p, levelData);
         }
 
-        this._checkPlayerContact(enemy, playerSystem, this._getContactCause(enemy.type));
+        if (!p.inShelter) {
+          this._checkPlayerContact(enemy, playerSystem, this._getContactCause(enemy.type));
+        }
       }
 
       this._updateProjectiles(dt, playerSystem, collisionSystem, levelSystem, levelData);
@@ -278,7 +280,7 @@
 
       if (e.state === 'patrol') {
         targetVx = e.dir * e.patrolSpeed;
-        if (e.cooldownTimer <= 0 && distX <= e.detectRange && inBandY && playerInsideLeash) {
+        if (!p.inShelter && e.cooldownTimer <= 0 && distX <= e.detectRange && inBandY && playerInsideLeash) {
           e.dir = dx >= 0 ? 1 : -1;
           e.state = 'alert';
           e.stateTimer = e.alertDuration;
@@ -574,6 +576,7 @@
       if (e.state === 'patrol') {
         this._moveHorizontally(e, e.dir * e.patrolSpeed, dt, true);
         if (
+          !p.inShelter &&
           e.cooldownTimer <= 0 &&
           dist <= e.detectRange &&
           Math.abs(dy) <= 230 &&
@@ -662,7 +665,7 @@
       if (e.state === 'patrol') {
         e.y = e.baseY + Math.sin(this.animTime * 3.1 + e.phase) * 9;
         this._moveHorizontally(e, e.dir * e.patrolSpeed, dt, true);
-        if (e.cooldownTimer <= 0 && distX <= e.detectRange && inDiveZone) {
+        if (!p.inShelter && e.cooldownTimer <= 0 && distX <= e.detectRange && inDiveZone) {
           e.dir = dx >= 0 ? 1 : -1;
           e.state = 'alert';
           e.stateTimer = e.alertDuration;
@@ -818,7 +821,7 @@
           height: proj.radius * 2
         };
 
-        if (this._aabbOverlap(p, box)) {
+        if (!p.inShelter && this._aabbOverlap(p, box)) {
           const knockDir = proj.vx >= 0 ? 1 : -1;
           const cause =
             proj.kind === 'frost_shard'
@@ -828,6 +831,22 @@
           this._spawnBurst(proj.x, proj.y, 'rgba(145, 242, 255,', 8);
           this.projectiles.splice(i, 1);
           continue;
+        }
+
+        if (levelSystem && Array.isArray(levelSystem.shelters)) {
+          let hitShelter = false;
+          for (const sh of levelSystem.shelters) {
+            const shBox = { x: sh.x - sh.width * 0.5, y: sh.y - sh.height, width: sh.width, height: sh.height };
+            if (this._aabbOverlap(box, shBox)) {
+              hitShelter = true;
+              break;
+            }
+          }
+          if (hitShelter) {
+            this._spawnBurst(proj.x, proj.y, 'rgba(255, 214, 148,', 6);
+            this.projectiles.splice(i, 1);
+            continue;
+          }
         }
 
         let blocked = false;

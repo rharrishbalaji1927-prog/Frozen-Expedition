@@ -45,6 +45,9 @@
         health: PLAYER_CONFIG.MAX_HEALTH || 100,
         isDead: false,
         isWarmthCritical: false,
+        inShelter: false,
+        activeShelterId: null,
+        shelterLockTimer: 0,
         windForceX: 0,
         inWindZone: false,
         inColdZone: false,
@@ -85,6 +88,9 @@
       this.player.hitFlashTimer = 0;
       this.player.healFlashTimer = 0;
       this.player.isWarmthCritical = false;
+      this.player.inShelter = false;
+      this.player.activeShelterId = null;
+      this.player.shelterLockTimer = 0;
       this.player.windForceX = 0;
       this.player.inWindZone = false;
       this.player.inColdZone = false;
@@ -149,6 +155,25 @@
       p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       p.healFlashTimer = Math.max(0, (p.healFlashTimer || 0) - dt);
+
+      if (p.inShelter) {
+        p.shelterLockTimer = Math.max(0, (p.shelterLockTimer || 0) - dt);
+        p.vx = 0;
+        p.vy = 0;
+        p.windForceX = 0;
+        p.inWindZone = false;
+        p.inColdZone = false;
+        p.state = 'idle';
+        this.renderer.updateAnim(p, dt, {
+          justJumped: false,
+          justDoubleJumped: false,
+          justCoyoteJumped: false,
+          justLanded: false,
+          impactSpeed: 0
+        });
+        return;
+      }
+
       const preImpactVy = p.vy;
 
       // Detach cleanly if platform broke, otherwise carry player smoothly with moving platform
