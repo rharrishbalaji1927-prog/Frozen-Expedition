@@ -19,6 +19,10 @@
      * @returns {Function} Unsubscribe callback
      */
     on(eventName, handler) {
+      if (typeof eventName !== 'string' || !eventName.trim()) {
+        return function noop() { };
+      }
+
       if (typeof handler !== 'function') {
         return function noop() { };
       }
@@ -36,6 +40,10 @@
      * @returns {Function} Unsubscribe callback
      */
     once(eventName, handler) {
+      if (typeof eventName !== 'string' || !eventName.trim()) {
+        return function noop() { };
+      }
+
       if (typeof handler !== 'function') {
         return function noop() { };
       }
