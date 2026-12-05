@@ -330,7 +330,12 @@
       if (index === 1) return this._buildLevelTwoSection();
       if (index === 2) return this._buildLevelThreeSection();
       if (index === 3) return this._buildLevelFourSection();
-      return this._buildLevelFiveSection();
+      if (index === 4) return this._buildLevelFiveSection();
+      if (index === 5) return this._buildLevelSixSection();
+      if (index === 6) return this._buildLevelSevenSection();
+      if (index === 7) return this._buildLevelEightSection();
+      if (index === 8) return this._buildLevelNineSection();
+      return this._buildLevelTenSection();
     }
 
     _buildLevelTwoSection() {
@@ -888,6 +893,773 @@
         ],
 
         endpoint: { x: 4510, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelSixSection() {
+      const groundY = 562;
+      const meta = this.levels[5];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 5200,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 760, height: 190, type: 'ground' },
+          { x: 1420, y: groundY, width: 920, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2940, y: groundY, width: 1120, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4280, y: groundY, width: 920, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          { x: 830, y: 492, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 1045, y: 446, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 60, speed: 1.9, phase: 0.2 },
+          { x: 1250, y: 478, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 1620, y: 470, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1815, y: 388, width: 135, height: 24, type: 'platform' },
+          { x: 2440, y: 470, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 68, speed: 2.0, phase: 0.4 },
+          { x: 2675, y: 438, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 70, speed: 1.95, phase: 1.1 },
+          { x: 3440, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3640, y: 388, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 3845, y: 316, width: 155, height: 24, type: 'platform' },
+          { x: 4115, y: 486, width: 115, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 420, y: groundY - 60, width: 54, height: 60, type: 'ice_pillar' },
+          { x: 2040, y: groundY - 72, width: 56, height: 72, type: 'ice_pillar' },
+          { x: 3250, y: groundY - 64, width: 54, height: 64, type: 'boulder' }
+        ],
+
+        spikes: [
+          { x: 545, y: groundY - 20, width: 76 },
+          { x: 1700, y: groundY - 20, width: 84 },
+          { x: 3340, y: groundY - 20, width: 88 },
+          { x: 4460, y: groundY - 20, width: 84 }
+        ],
+
+        fallingIcicles: [
+          { x: 1520, y: 205, triggerRange: 95 },
+          { x: 2150, y: 205, triggerRange: 95 },
+          { x: 3080, y: 205, triggerRange: 95 },
+          { x: 3550, y: 205, triggerRange: 95 },
+          { x: 4680, y: 205, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1900, y: groundY - 30, minX: 1800, maxX: 2020, speed: 165, dir: 1 },
+          { x: 3620, y: groundY - 30, minX: 3460, maxX: 3940, speed: 180, dir: -1 },
+          { x: 4620, y: groundY - 30, minX: 4560, maxX: 4820, speed: 175, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 280, y: groundY - 32, minX: 210, maxX: 390, dir: 1 },
+          { type: 'ice_sentinel', x: 1840, y: 210, minX: 1730, maxX: 1990, dir: -1, fireMode: 'spread', groupId: 'l6_vault' },
+          { type: 'frost_crawler', x: 1870, y: groundY - 32, minX: 1790, maxX: 2020, dir: -1, groupId: 'l6_vault' },
+          { type: 'storm_wraith', x: 3180, y: groundY - 210, minX: 3020, maxX: 3320, dir: 1, dropFrostShard: true },
+          { type: 'frost_crawler', x: 3740, y: groundY - 32, minX: 3580, maxX: 3980, dir: -1, groupId: 'l6_seal' },
+          { type: 'ice_sentinel', x: 3890, y: 200, minX: 3780, maxX: 4020, dir: -1, fireMode: 'burst', groupId: 'l6_seal' }
+        ],
+
+        windZones: [
+          { x: 800, y: 210, width: 520, height: 350, forceX: -155 },
+          { x: 3040, y: 200, width: 520, height: 360, forceX: -165 }
+        ],
+
+        coldZones: [
+          { x: 1500, y: 220, width: 320, height: 342 },
+          { x: 3580, y: 210, width: 380, height: 352 }
+        ],
+
+        switches: [
+          { id: 'l6_s1', x: 1875, y: 372 },
+          { id: 'l6_s2', x: 3905, y: 300 }
+        ],
+
+        gates: [
+          { id: 'l6_g1', x: 4380, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l6_s1', 'l6_s2'] }
+        ],
+
+        crystals: [
+          { x: 447, y: groundY - 108 },
+          { x: 892, y: 446 },
+          { x: 1110, y: 400 },
+          { x: 1685, y: 422 },
+          { x: 1882, y: 340 },
+          { x: 2505, y: 384 },
+          { x: 2740, y: 390 },
+          { x: 3505, y: 420 },
+          { x: 3705, y: 342 },
+          { x: 3922, y: 268 },
+          { x: 4172, y: 438 },
+          { x: 4720, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 245, y: groundY - 26 },
+          { type: 'food', x: 675, y: groundY - 26 },
+          { type: 'medkit', x: 1470, y: groundY - 26 },
+          { type: 'wood', x: 2260, y: groundY - 26 },
+          { type: 'food', x: 2990, y: groundY - 26 },
+          { type: 'medkit', x: 3980, y: groundY - 26 },
+          { type: 'wood', x: 4840, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1610, y: groundY - 26, healAmount: 25 },
+          { x: 3160, y: groundY - 26, healAmount: 30 },
+          { x: 4425, y: groundY - 26, healAmount: 30 }
+        ],
+
+        worldTrees: [
+          { x: 48, y: groundY, scale: 0.9, depth: 1, phase: 0.2 },
+          { x: 5080, y: groundY, scale: 1.05, depth: 2, phase: 0.9 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l6_cp1', x: 1445, y: groundY },
+          { id: 'l6_cp2', x: 2970, y: groundY }
+        ],
+        landmarks: [
+          { type: 'ice_cluster', x: 695, y: groundY, scale: 1.15 },
+          { type: 'camp_fire_ring', x: 2990, y: groundY },
+          { type: 'lantern_post', x: 4870, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 350, y: groundY, scale: 1.1 },
+          { type: 'shard', x: 2210, y: groundY, scale: 1.15 }
+        ],
+
+        endpoint: { x: 4910, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelSevenSection() {
+      const groundY = 562;
+      const meta = this.levels[6];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 5600,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 700, height: 190, type: 'ground' },
+          { x: 1380, y: groundY, width: 880, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2940, y: groundY, width: 960, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4540, y: groundY, width: 1060, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          { x: 770, y: 492, width: 120, height: 24, type: 'cracked_ice' },
+          { x: 980, y: 444, width: 125, height: 24, type: 'platform', moveAxis: 'y', range: 64, speed: 2.0, phase: 0.1 },
+          { x: 1190, y: 470, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 1560, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1755, y: 382, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 1950, y: 304, width: 150, height: 24, type: 'platform' },
+          { x: 2360, y: 478, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 70, speed: 2.05, phase: 0.5 },
+          { x: 2635, y: 432, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 74, speed: 2.1, phase: 1.2 },
+          { x: 3180, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3380, y: 386, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 3580, y: 308, width: 155, height: 24, type: 'platform' },
+          { x: 4000, y: 484, width: 125, height: 24, type: 'platform', moveAxis: 'x', range: 75, speed: 2.1, phase: 0.4 },
+          { x: 4270, y: 468, width: 120, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 410, y: groundY - 62, width: 54, height: 62, type: 'ice_pillar' },
+          { x: 1480, y: groundY - 70, width: 54, height: 70, type: 'ice_pillar' },
+          { x: 3080, y: groundY - 66, width: 54, height: 66, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 520, y: groundY - 20, width: 82 },
+          { x: 1640, y: groundY - 20, width: 88 },
+          { x: 3260, y: groundY - 20, width: 90 },
+          { x: 4780, y: groundY - 20, width: 88 }
+        ],
+
+        fallingIcicles: [
+          { x: 1430, y: 205, triggerRange: 95 },
+          { x: 2080, y: 205, triggerRange: 95 },
+          { x: 3030, y: 205, triggerRange: 95 },
+          { x: 3740, y: 205, triggerRange: 95 },
+          { x: 4980, y: 205, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1840, y: groundY - 30, minX: 1750, maxX: 2120, speed: 175, dir: -1 },
+          { x: 3440, y: groundY - 30, minX: 3370, maxX: 3700, speed: 185, dir: 1 },
+          { x: 4920, y: groundY - 30, minX: 4880, maxX: 5200, speed: 185, dir: -1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 260, y: groundY - 32, minX: 200, maxX: 380, dir: 1 },
+          { type: 'ice_sentinel', x: 1990, y: 188, minX: 1870, maxX: 2150, dir: -1, fireMode: 'burst', groupId: 'l7_spire1' },
+          { type: 'storm_wraith', x: 2740, y: groundY - 220, minX: 2560, maxX: 2880, dir: 1, dropFrostShard: true },
+          { type: 'frost_crawler', x: 3460, y: groundY - 32, minX: 3370, maxX: 3720, dir: -1, groupId: 'l7_spire2' },
+          { type: 'ice_sentinel', x: 3630, y: 192, minX: 3510, maxX: 3790, dir: -1, fireMode: 'fan', groupId: 'l7_spire2' },
+          { type: 'storm_wraith', x: 4960, y: groundY - 215, minX: 4820, maxX: 5180, dir: -1, dropFrostShard: true }
+        ],
+
+        windZones: [
+          { x: 760, y: 200, width: 540, height: 360, forceX: -165 },
+          { x: 3960, y: 200, width: 520, height: 360, forceX: -175 }
+        ],
+
+        coldZones: [
+          { x: 1580, y: 210, width: 340, height: 352 },
+          { x: 3200, y: 200, width: 420, height: 362 }
+        ],
+
+        switches: [
+          { id: 'l7_s1', x: 2010, y: 288 },
+          { id: 'l7_s2', x: 3640, y: 292 }
+        ],
+
+        gates: [
+          { id: 'l7_g1', x: 2180, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l7_s1'] },
+          { id: 'l7_g2', x: 4680, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l7_s2'] }
+        ],
+
+        crystals: [
+          { x: 437, y: groundY - 110 },
+          { x: 830, y: 446 },
+          { x: 1042, y: 382 },
+          { x: 1625, y: 420 },
+          { x: 1820, y: 336 },
+          { x: 2025, y: 256 },
+          { x: 2425, y: 430 },
+          { x: 2700, y: 352 },
+          { x: 3245, y: 420 },
+          { x: 3445, y: 340 },
+          { x: 3655, y: 260 },
+          { x: 5140, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 255, y: groundY - 26 },
+          { type: 'food', x: 635, y: groundY - 26 },
+          { type: 'medkit', x: 1415, y: groundY - 26 },
+          { type: 'wood', x: 2220, y: groundY - 26 },
+          { type: 'food', x: 3000, y: groundY - 26 },
+          { type: 'medkit', x: 3840, y: groundY - 26 },
+          { type: 'wood', x: 5220, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1735, y: groundY - 26, healAmount: 30 },
+          { x: 3145, y: groundY - 26, healAmount: 30 },
+          { x: 4745, y: groundY - 26, healAmount: 30 }
+        ],
+
+        worldTrees: [
+          { x: 46, y: groundY, scale: 0.9, depth: 1, phase: 0.3 },
+          { x: 5480, y: groundY, scale: 1.06, depth: 2, phase: 0.7 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l7_cp1', x: 1405, y: groundY },
+          { id: 'l7_cp2', x: 2965, y: groundY }
+        ],
+        landmarks: [
+          { type: 'ice_cluster', x: 655, y: groundY, scale: 1.2 },
+          { type: 'camp_fire_ring', x: 2985, y: groundY },
+          { type: 'lantern_post', x: 5260, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 335, y: groundY, scale: 1.15 },
+          { type: 'shard', x: 3120, y: groundY, scale: 1.15 }
+        ],
+
+        endpoint: { x: 5310, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelEightSection() {
+      const groundY = 562;
+      const meta = this.levels[7];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 6000,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 680, height: 190, type: 'ground', surface: 'ice' },
+          { x: 1320, y: groundY, width: 880, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2840, y: groundY, width: 960, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4440, y: groundY, width: 720, height: 190, type: 'ground', surface: 'ice' },
+          { x: 5340, y: groundY, width: 660, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          { x: 750, y: 490, width: 120, height: 24, type: 'cracked_ice' },
+          { x: 950, y: 442, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 65, speed: 2.05, phase: 0.2 },
+          { x: 1165, y: 476, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 1520, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1715, y: 386, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 1915, y: 312, width: 145, height: 24, type: 'platform' },
+          { x: 2290, y: 466, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 72, speed: 2.1, phase: 0.4 },
+          { x: 2560, y: 432, width: 135, height: 24, type: 'platform', moveAxis: 'x', range: 75, speed: 2.1, phase: 1.2 },
+          { x: 3060, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3260, y: 386, width: 130, height: 24, type: 'cracked_ice' },
+          { x: 3465, y: 310, width: 145, height: 24, type: 'platform' },
+          { x: 3900, y: 478, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 75, speed: 2.15, phase: 0.3 },
+          { x: 4180, y: 454, width: 120, height: 24, type: 'cracked_ice' },
+          { x: 4640, y: 468, width: 130, height: 24, type: 'platform', surface: 'ice' },
+          { x: 4840, y: 386, width: 145, height: 24, type: 'platform' },
+          { x: 5205, y: 486, width: 110, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 395, y: groundY - 62, width: 54, height: 62, type: 'ice_pillar' },
+          { x: 1440, y: groundY - 68, width: 54, height: 68, type: 'ice_pillar' },
+          { x: 2980, y: groundY - 66, width: 54, height: 66, type: 'ice_pillar' },
+          { x: 4560, y: groundY - 66, width: 54, height: 66, type: 'boulder' }
+        ],
+
+        spikes: [
+          { x: 510, y: groundY - 20, width: 86 },
+          { x: 1600, y: groundY - 20, width: 92 },
+          { x: 3140, y: groundY - 20, width: 94 },
+          { x: 4720, y: groundY - 20, width: 90 }
+        ],
+
+        fallingIcicles: [
+          { x: 1380, y: 200, triggerRange: 95 },
+          { x: 2050, y: 200, triggerRange: 95 },
+          { x: 2920, y: 200, triggerRange: 95 },
+          { x: 3640, y: 200, triggerRange: 95 },
+          { x: 4510, y: 200, triggerRange: 95 },
+          { x: 5040, y: 200, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1800, y: groundY - 30, minX: 1710, maxX: 2080, speed: 180, dir: 1 },
+          { x: 3340, y: groundY - 30, minX: 3250, maxX: 3680, speed: 190, dir: -1 },
+          { x: 4920, y: groundY - 30, minX: 4820, maxX: 5120, speed: 185, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 260, y: groundY - 32, minX: 200, maxX: 375, dir: 1 },
+          { type: 'frost_crawler', x: 1840, y: groundY - 32, minX: 1705, maxX: 2140, dir: -1, groupId: 'l8_floe1' },
+          { type: 'ice_sentinel', x: 1940, y: 195, minX: 1810, maxX: 2110, dir: -1, fireMode: 'burst', groupId: 'l8_floe1' },
+          { type: 'storm_wraith', x: 3250, y: groundY - 215, minX: 3120, maxX: 3540, dir: 1, dropFrostShard: true, groupId: 'l8_floe2' },
+          { type: 'frost_crawler', x: 3420, y: groundY - 32, minX: 3250, maxX: 3740, dir: -1, groupId: 'l8_floe2' },
+          { type: 'ice_sentinel', x: 4870, y: 210, minX: 4740, maxX: 5040, dir: -1, fireMode: 'fan', groupId: 'l8_floe3' },
+          { type: 'storm_wraith', x: 5450, y: groundY - 215, minX: 5360, maxX: 5640, dir: -1, dropFrostShard: true }
+        ],
+
+        windZones: [
+          { x: 740, y: 200, width: 520, height: 360, forceX: -170 },
+          { x: 3860, y: 190, width: 520, height: 370, forceX: -180 }
+        ],
+
+        coldZones: [
+          { x: 1540, y: 210, width: 380, height: 352 },
+          { x: 3080, y: 200, width: 420, height: 362 },
+          { x: 4620, y: 210, width: 360, height: 352 }
+        ],
+
+        switches: [
+          { id: 'l8_s1', x: 1975, y: 296 },
+          { id: 'l8_s2', x: 3525, y: 294 },
+          { id: 'l8_s3', x: 4900, y: 370 }
+        ],
+
+        gates: [
+          { id: 'l8_g1', x: 5460, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l8_s1', 'l8_s2', 'l8_s3'] }
+        ],
+
+        crystals: [
+          { x: 422, y: groundY - 110 },
+          { x: 810, y: 444 },
+          { x: 1015, y: 396 },
+          { x: 1585, y: 420 },
+          { x: 1780, y: 340 },
+          { x: 1988, y: 264 },
+          { x: 2355, y: 384 },
+          { x: 2628, y: 386 },
+          { x: 3125, y: 420 },
+          { x: 3538, y: 262 },
+          { x: 4705, y: 420 },
+          { x: 5580, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 250, y: groundY - 26 },
+          { type: 'food', x: 615, y: groundY - 26 },
+          { type: 'medkit', x: 1365, y: groundY - 26 },
+          { type: 'wood', x: 2120, y: groundY - 26 },
+          { type: 'food', x: 2900, y: groundY - 26 },
+          { type: 'medkit', x: 3720, y: groundY - 26 },
+          { type: 'wood', x: 4490, y: groundY - 26 },
+          { type: 'food', x: 5080, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1710, y: groundY - 26, healAmount: 30 },
+          { x: 3245, y: groundY - 26, healAmount: 30 },
+          { x: 4830, y: groundY - 26, healAmount: 30 }
+        ],
+
+        worldTrees: [
+          { x: 45, y: groundY, scale: 0.88, depth: 1, phase: 0.4 },
+          { x: 5880, y: groundY, scale: 1.08, depth: 2, phase: 0.9 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l8_cp1', x: 1345, y: groundY },
+          { id: 'l8_cp2', x: 2865, y: groundY },
+          { id: 'l8_cp3', x: 4465, y: groundY }
+        ],
+        landmarks: [
+          { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
+          { type: 'camp_fire_ring', x: 2885, y: groundY },
+          { type: 'lantern_post', x: 5650, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 330, y: groundY, scale: 1.15 },
+          { type: 'shard', x: 3030, y: groundY, scale: 1.2 }
+        ],
+
+        endpoint: { x: 5710, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelNineSection() {
+      const groundY = 562;
+      const meta = this.levels[8];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 6400,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 680, height: 190, type: 'ground', surface: 'ice' },
+          { x: 1360, y: groundY, width: 920, height: 190, type: 'ground', surface: 'ice' },
+          { x: 2960, y: groundY, width: 1020, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4620, y: groundY, width: 880, height: 190, type: 'ground', surface: 'ice' },
+          { x: 5720, y: groundY, width: 680, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          { x: 750, y: 492, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 960, y: 442, width: 125, height: 24, type: 'platform', moveAxis: 'y', range: 68, speed: 2.15, phase: 0.2 },
+          { x: 1180, y: 474, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 1560, y: 468, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1755, y: 382, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 1950, y: 306, width: 145, height: 24, type: 'platform' },
+          { x: 2370, y: 468, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 78, speed: 2.15, phase: 0.5 },
+          { x: 2660, y: 432, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 76, speed: 2.2, phase: 1.1 },
+          { x: 3180, y: 468, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3380, y: 382, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 3580, y: 304, width: 145, height: 24, type: 'platform' },
+          { x: 4070, y: 478, width: 125, height: 24, type: 'platform', moveAxis: 'x', range: 80, speed: 2.2, phase: 0.3 },
+          { x: 4355, y: 454, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 4840, y: 466, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 5040, y: 382, width: 145, height: 24, type: 'platform' },
+          { x: 5560, y: 486, width: 110, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 390, y: groundY - 64, width: 54, height: 64, type: 'ice_pillar' },
+          { x: 1475, y: groundY - 72, width: 54, height: 72, type: 'ice_pillar' },
+          { x: 3090, y: groundY - 68, width: 54, height: 68, type: 'ice_pillar' },
+          { x: 4740, y: groundY - 68, width: 54, height: 68, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 505, y: groundY - 20, width: 92 },
+          { x: 1640, y: groundY - 20, width: 94 },
+          { x: 3260, y: groundY - 20, width: 96 },
+          { x: 4920, y: groundY - 20, width: 96 }
+        ],
+
+        fallingIcicles: [
+          { x: 1420, y: 195, triggerRange: 95 },
+          { x: 2100, y: 195, triggerRange: 95 },
+          { x: 3040, y: 195, triggerRange: 95 },
+          { x: 3780, y: 195, triggerRange: 95 },
+          { x: 4690, y: 195, triggerRange: 95 },
+          { x: 5260, y: 195, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1840, y: groundY - 30, minX: 1750, maxX: 2140, speed: 190, dir: 1 },
+          { x: 3440, y: groundY - 30, minX: 3370, maxX: 3820, speed: 195, dir: -1 },
+          { x: 5120, y: groundY - 30, minX: 5030, maxX: 5440, speed: 195, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 255, y: groundY - 32, minX: 195, maxX: 370, dir: 1 },
+          { type: 'frost_crawler', x: 1880, y: groundY - 32, minX: 1750, maxX: 2160, dir: -1, groupId: 'l9_rift1' },
+          { type: 'ice_sentinel', x: 1980, y: 185, minX: 1850, maxX: 2140, dir: -1, fireMode: 'fan', groupId: 'l9_rift1' },
+          { type: 'storm_wraith', x: 3320, y: groundY - 220, minX: 3180, maxX: 3640, dir: 1, dropFrostShard: true, groupId: 'l9_rift2' },
+          { type: 'frost_crawler', x: 3560, y: groundY - 32, minX: 3370, maxX: 3840, dir: -1, groupId: 'l9_rift2' },
+          { type: 'ice_sentinel', x: 3630, y: 188, minX: 3500, maxX: 3800, dir: -1, fireMode: 'burst', groupId: 'l9_rift2' },
+          { type: 'ice_sentinel', x: 5070, y: 198, minX: 4940, maxX: 5280, dir: -1, fireMode: 'fan', groupId: 'l9_rift3' },
+          { type: 'storm_wraith', x: 5850, y: groundY - 215, minX: 5740, maxX: 6040, dir: -1, dropFrostShard: true }
+        ],
+
+        windZones: [
+          { x: 740, y: 190, width: 560, height: 370, forceX: -180 },
+          { x: 3980, y: 190, width: 580, height: 370, forceX: -185 }
+        ],
+
+        coldZones: [
+          { x: 1580, y: 205, width: 380, height: 357 },
+          { x: 3200, y: 195, width: 440, height: 367 },
+          { x: 4840, y: 205, width: 400, height: 357 }
+        ],
+
+        switches: [
+          { id: 'l9_s1', x: 2010, y: 290 },
+          { id: 'l9_s2', x: 3640, y: 288 },
+          { id: 'l9_s3', x: 5100, y: 366 }
+        ],
+
+        gates: [
+          { id: 'l9_g1', x: 2210, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l9_s1'] },
+          { id: 'l9_g2', x: 5840, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l9_s2', 'l9_s3'] }
+        ],
+
+        crystals: [
+          { x: 417, y: groundY - 112 },
+          { x: 808, y: 446 },
+          { x: 1022, y: 380 },
+          { x: 1622, y: 420 },
+          { x: 2022, y: 258 },
+          { x: 2435, y: 420 },
+          { x: 2725, y: 350 },
+          { x: 3242, y: 420 },
+          { x: 3652, y: 256 },
+          { x: 4132, y: 430 },
+          { x: 5112, y: 334 },
+          { x: 5980, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 250, y: groundY - 26 },
+          { type: 'food', x: 620, y: groundY - 26 },
+          { type: 'medkit', x: 1410, y: groundY - 26 },
+          { type: 'wood', x: 2245, y: groundY - 26 },
+          { type: 'food', x: 3020, y: groundY - 26 },
+          { type: 'medkit', x: 3910, y: groundY - 26 },
+          { type: 'wood', x: 4675, y: groundY - 26 },
+          { type: 'food', x: 5400, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1745, y: groundY - 26, healAmount: 30 },
+          { x: 3365, y: groundY - 26, healAmount: 30 },
+          { x: 5030, y: groundY - 26, healAmount: 35 }
+        ],
+
+        worldTrees: [
+          { x: 45, y: groundY, scale: 0.88, depth: 1, phase: 0.4 },
+          { x: 6280, y: groundY, scale: 1.08, depth: 2, phase: 0.7 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l9_cp1', x: 1385, y: groundY },
+          { id: 'l9_cp2', x: 2985, y: groundY },
+          { id: 'l9_cp3', x: 4645, y: groundY }
+        ],
+        landmarks: [
+          { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
+          { type: 'camp_fire_ring', x: 3005, y: groundY },
+          { type: 'lantern_post', x: 6040, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 330, y: groundY, scale: 1.15 },
+          { type: 'shard', x: 3140, y: groundY, scale: 1.2 }
+        ],
+
+        endpoint: { x: 6100, y: groundY - 134, width: 78, height: 134 }
+      };
+    }
+
+    _buildLevelTenSection() {
+      const groundY = 562;
+      const meta = this.levels[9];
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        timeLimit: meta.timeLimit,
+        width: 6800,
+        groundY,
+        spawn: { x: 110, y: groundY - 58 },
+
+        groundSegments: [
+          { x: 0, y: groundY, width: 680, height: 190, type: 'ground', surface: 'ice' },
+          { x: 1380, y: groundY, width: 960, height: 190, type: 'ground', surface: 'ice' },
+          { x: 3040, y: groundY, width: 1060, height: 190, type: 'ground', surface: 'ice' },
+          { x: 4780, y: groundY, width: 980, height: 190, type: 'ground', surface: 'ice' },
+          { x: 6000, y: groundY, width: 800, height: 190, type: 'ground' }
+        ],
+
+        platforms: [
+          { x: 750, y: 490, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 965, y: 442, width: 125, height: 24, type: 'platform', moveAxis: 'x', range: 70, speed: 2.2, phase: 0.2 },
+          { x: 1190, y: 476, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 1580, y: 468, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 1780, y: 382, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 1980, y: 304, width: 145, height: 24, type: 'platform' },
+          { x: 2440, y: 462, width: 130, height: 24, type: 'platform', moveAxis: 'y', range: 78, speed: 2.25, phase: 0.4 },
+          { x: 2735, y: 432, width: 130, height: 24, type: 'platform', moveAxis: 'x', range: 80, speed: 2.2, phase: 1.3 },
+          { x: 3260, y: 468, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 3465, y: 382, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 3670, y: 302, width: 150, height: 24, type: 'platform' },
+          { x: 4200, y: 476, width: 125, height: 24, type: 'platform', moveAxis: 'x', range: 82, speed: 2.25, phase: 0.3 },
+          { x: 4500, y: 452, width: 115, height: 24, type: 'cracked_ice' },
+          { x: 5000, y: 468, width: 125, height: 24, type: 'platform', surface: 'ice' },
+          { x: 5205, y: 382, width: 125, height: 24, type: 'cracked_ice' },
+          { x: 5410, y: 306, width: 150, height: 24, type: 'platform' },
+          { x: 5830, y: 486, width: 110, height: 24, type: 'cracked_ice' }
+        ],
+
+        obstacles: [
+          { x: 390, y: groundY - 64, width: 54, height: 64, type: 'ice_pillar' },
+          { x: 1495, y: groundY - 72, width: 54, height: 72, type: 'ice_pillar' },
+          { x: 3170, y: groundY - 70, width: 54, height: 70, type: 'ice_pillar' },
+          { x: 4900, y: groundY - 70, width: 54, height: 70, type: 'ice_pillar' }
+        ],
+
+        spikes: [
+          { x: 505, y: groundY - 20, width: 92 },
+          { x: 1660, y: groundY - 20, width: 96 },
+          { x: 3340, y: groundY - 20, width: 96 },
+          { x: 5080, y: groundY - 20, width: 96 }
+        ],
+
+        fallingIcicles: [
+          { x: 1440, y: 195, triggerRange: 95 },
+          { x: 2140, y: 195, triggerRange: 95 },
+          { x: 3120, y: 195, triggerRange: 95 },
+          { x: 3880, y: 195, triggerRange: 95 },
+          { x: 4850, y: 195, triggerRange: 95 },
+          { x: 5580, y: 195, triggerRange: 95 }
+        ],
+
+        patrols: [
+          { x: 1860, y: groundY - 30, minX: 1770, maxX: 2180, speed: 195, dir: 1 },
+          { x: 3520, y: groundY - 30, minX: 3450, maxX: 3920, speed: 205, dir: -1 },
+          { x: 5260, y: groundY - 30, minX: 5190, maxX: 5620, speed: 205, dir: 1 },
+          { x: 6080, y: groundY - 30, minX: 6025, maxX: 6160, speed: 175, dir: 1 }
+        ],
+
+        enemies: [
+          { type: 'frost_crawler', x: 255, y: groundY - 32, minX: 195, maxX: 370, dir: 1 },
+          { type: 'frost_crawler', x: 1900, y: groundY - 32, minX: 1770, maxX: 2200, dir: -1, groupId: 'l10_citadel1' },
+          { type: 'ice_sentinel', x: 2010, y: 184, minX: 1880, maxX: 2170, dir: -1, fireMode: 'fan', groupId: 'l10_citadel1' },
+          { type: 'storm_wraith', x: 3420, y: groundY - 220, minX: 3260, maxX: 3740, dir: 1, dropFrostShard: true, groupId: 'l10_citadel2' },
+          { type: 'frost_crawler', x: 3640, y: groundY - 32, minX: 3450, maxX: 3940, dir: -1, groupId: 'l10_citadel2' },
+          { type: 'ice_sentinel', x: 3720, y: 184, minX: 3580, maxX: 3890, dir: -1, fireMode: 'burst', groupId: 'l10_citadel2' },
+          { type: 'frost_crawler', x: 5340, y: groundY - 32, minX: 5190, maxX: 5660, dir: -1, groupId: 'l10_citadel3' },
+          { type: 'storm_wraith', x: 5360, y: groundY - 220, minX: 5200, maxX: 5620, dir: 1, dropFrostShard: true, groupId: 'l10_citadel3' },
+          { type: 'ice_sentinel', x: 5450, y: 186, minX: 5310, maxX: 5620, dir: -1, fireMode: 'fan', groupId: 'l10_citadel3' }
+        ],
+
+        windZones: [
+          { x: 740, y: 190, width: 580, height: 370, forceX: -185 },
+          { x: 4120, y: 190, width: 600, height: 370, forceX: -190 }
+        ],
+
+        coldZones: [
+          { x: 1600, y: 205, width: 400, height: 357 },
+          { x: 3280, y: 195, width: 460, height: 367 },
+          { x: 5020, y: 205, width: 440, height: 357 }
+        ],
+
+        switches: [
+          { id: 'l10_s1', x: 2040, y: 288 },
+          { id: 'l10_s2', x: 3730, y: 286 },
+          { id: 'l10_s3', x: 5470, y: 290 }
+        ],
+
+        gates: [
+          { id: 'l10_g1', x: 2260, y: groundY - 360, width: 32, height: 360, requiresSwitches: ['l10_s1'] },
+          { id: 'l10_g2', x: 6200, y: groundY - 360, width: 34, height: 360, requiresSwitches: ['l10_s1', 'l10_s2', 'l10_s3'] }
+        ],
+
+        crystals: [
+          { x: 417, y: groundY - 112 },
+          { x: 808, y: 444 },
+          { x: 1028, y: 396 },
+          { x: 1642, y: 420 },
+          { x: 2052, y: 256 },
+          { x: 2505, y: 380 },
+          { x: 2800, y: 386 },
+          { x: 3322, y: 420 },
+          { x: 3745, y: 254 },
+          { x: 5062, y: 420 },
+          { x: 5485, y: 258 },
+          { x: 6360, y: groundY - 58 }
+        ],
+
+        pickups: [
+          { type: 'wood', x: 250, y: groundY - 26 },
+          { type: 'food', x: 620, y: groundY - 26 },
+          { type: 'medkit', x: 1430, y: groundY - 26 },
+          { type: 'wood', x: 2295, y: groundY - 26 },
+          { type: 'food', x: 3100, y: groundY - 26 },
+          { type: 'medkit', x: 4010, y: groundY - 26 },
+          { type: 'wood', x: 4835, y: groundY - 26 },
+          { type: 'food', x: 5660, y: groundY - 26 }
+        ],
+
+        healthPickups: [
+          { x: 1765, y: groundY - 26, healAmount: 35 },
+          { x: 3445, y: groundY - 26, healAmount: 35 },
+          { x: 5185, y: groundY - 26, healAmount: 35 },
+          { x: 6290, y: groundY - 26, healAmount: 35 }
+        ],
+
+        worldTrees: [
+          { x: 45, y: groundY, scale: 0.9, depth: 1, phase: 0.4 },
+          { x: 6680, y: groundY, scale: 1.1, depth: 2, phase: 0.8 }
+        ],
+
+        signpost: { x: 180, y: groundY },
+        checkpoints: [
+          { id: 'l10_cp1', x: 1405, y: groundY },
+          { id: 'l10_cp2', x: 3065, y: groundY },
+          { id: 'l10_cp3', x: 4805, y: groundY }
+        ],
+        landmarks: [
+          { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
+          { type: 'camp_fire_ring', x: 3085, y: groundY },
+          { type: 'lantern_post', x: 6410, y: groundY },
+          { type: 'lantern_post', x: 6475, y: groundY }
+        ],
+        decorProps: [
+          { type: 'shard', x: 330, y: groundY, scale: 1.15 },
+          { type: 'shard', x: 3220, y: groundY, scale: 1.2 },
+          { type: 'shard', x: 4960, y: groundY, scale: 1.2 }
+        ],
+
+        endpoint: { x: 6510, y: groundY - 134, width: 78, height: 134 }
       };
     }
 
