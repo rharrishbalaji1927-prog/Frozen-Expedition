@@ -71,8 +71,12 @@
 
     spawnAt(x, y) {
       const { PLAYER_CONFIG } = FrozenExpedition.Config;
-      this.player.x = x;
-      this.player.y = y;
+
+      const safeX = Number.isFinite(x) ? x : this.spawnPoint.x;
+      const safeY = Number.isFinite(y) ? y : this.spawnPoint.y;
+
+      this.player.x = safeX;
+      this.player.y = safeY;
       this.player.vx = 0;
       this.player.vy = 0;
       this.player.facing = 1;
