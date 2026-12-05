@@ -47,8 +47,12 @@
       if (!this.running) return;
 
       const { GAME_CONFIG } = FrozenExpedition.Config;
-      const rawDt = (timestamp - this.lastTimestamp) / 1000;
-      this.lastTimestamp = timestamp;
+      const safeTimestamp = Number.isFinite(timestamp)
+        ? timestamp
+        : this.lastTimestamp;
+
+      const rawDt = Math.max(0, (safeTimestamp - this.lastTimestamp) / 1000);
+      this.lastTimestamp = safeTimestamp;
 
       // Clamp delta time so tab switching or frame stalls never spike physics/particles.
       const dt = Math.min(Math.max(rawDt, 0), GAME_CONFIG.MAX_DELTA_SECONDS);
