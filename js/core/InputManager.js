@@ -58,12 +58,17 @@
       this._onKeyDown = this._handleKeyDown.bind(this);
       this._onKeyUp = this._handleKeyUp.bind(this);
       this._onBlur = this.clear.bind(this);
+      this.initialized = false;
     }
 
     init() {
+      if (this.initialized) return;
+
       global.addEventListener('keydown', this._onKeyDown);
       global.addEventListener('keyup', this._onKeyUp);
       global.addEventListener('blur', this._onBlur);
+
+      this.initialized = true;
     }
 
     setGameplayCapture(enabled) {
@@ -140,9 +145,14 @@
     }
 
     destroy() {
+      if (!this.initialized) return;
+
       global.removeEventListener('keydown', this._onKeyDown);
       global.removeEventListener('keyup', this._onKeyUp);
       global.removeEventListener('blur', this._onBlur);
+
+      this.initialized = false;
+      this.clear();
     }
   }
 
