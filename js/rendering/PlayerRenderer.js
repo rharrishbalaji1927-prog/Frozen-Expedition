@@ -282,7 +282,9 @@
         ctx.arc(centerX, bottomY - 29, 27 + frostPulse * 3, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (player.invulnTimer > 0) {
+      if (player.inShelter) {
+        ctx.globalAlpha = 0.24;
+      } else if (player.invulnTimer > 0) {
         ctx.strokeStyle = 'rgba(255, 198, 178, 0.38)';
         ctx.lineWidth = 1.8;
         ctx.beginPath();

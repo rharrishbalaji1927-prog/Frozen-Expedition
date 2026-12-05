@@ -22,6 +22,8 @@
       this.healthPickups = [];
       this.checkpoints = [];
       this.activeCheckpointId = null;
+      this.shelters = [];
+      this.nearShelterId = null;
       this.pickupAnimations = [];
       this.patrols = [];
       this.spikes = [];
@@ -85,6 +87,123 @@
       return this.getSpawnPoint();
     }
 
+    getNearShelter() {
+      if (!this.nearShelterId) return null;
+      return this.shelters.find((s) => s.id === this.nearShelterId) || null;
+    }
+
+    getActiveShelter(player = null) {
+      const p =
+        player ||
+        (this.context && this.context.systemRegistry && this.context.systemRegistry.get('PlayerSystem')
+          ? this.context.systemRegistry.get('PlayerSystem').player
+          : null);
+      if (!p || !p.inShelter || !p.activeShelterId) return null;
+      return this.shelters.find((s) => s.id === p.activeShelterId) || null;
+    }
+
+    enterShelter(shelter, player) {
+      if (!shelter || !player || player.isDead) return false;
+      const { EVENTS } = FrozenExpedition.Config;
+      for (const s of this.shelters) {
+        s.occupied = s.id === shelter.id;
+      }
+      player.inShelter = true;
+      player.activeShelterId = shelter.id;
+      player.shelterLockTimer = 0.18;
+      player.x = Math.round(shelter.x - player.width * 0.5);
+      player.y = shelter.y - player.height;
+      player.vx = 0;
+      player.vy = 0;
+      player.windForceX = 0;
+      player.inWindZone = false;
+      player.inColdZone = false;
+      this._spawnSparkles(shelter.x, shelter.y - shelter.height * 0.45, 'rgba(255, 222, 148,');
+      if (this.context && this.context.eventBus) {
+        this.context.eventBus.emit(EVENTS.SHELTER_ENTERED, {
+          shelterId: shelter.id,
+          type: shelter.type,
+          label: shelter.label,
+          fuel: shelter.fuel,
+          maxFuel: shelter.maxFuel,
+          healthPoolRemaining: shelter.healthPoolRemaining
+        });
+      }
+      return true;
+    }
+
+    exitShelter(player) {
+      if (!player || !player.inShelter) return false;
+      const { EVENTS } = FrozenExpedition.Config;
+      const prevId = player.activeShelterId;
+      for (const s of this.shelters) {
+        s.occupied = false;
+      }
+      player.inShelter = false;
+      player.activeShelterId = null;
+      player.shelterLockTimer = 0;
+      if (this.context && this.context.eventBus) {
+        this.context.eventBus.emit(EVENTS.SHELTER_EXITED, { shelterId: prevId });
+      }
+      return true;
+    }
+
+    toggleShelterForPlayer() {
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      const p = playerSystem ? playerSystem.player : null;
+      if (!p || p.isDead) return false;
+      if (p.inShelter) {
+        return this.exitShelter(p);
+      }
+      const near = this.getNearShelter();
+      if (near) {
+        return this.enterShelter(near, p);
+      }
+      return false;
+    }
+
+    stokeActiveOrNearShelter() {
+      const playerSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('PlayerSystem')
+          : null;
+      const inventorySystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('InventorySystem')
+          : null;
+      const p = playerSystem ? playerSystem.player : null;
+      if (!p || p.isDead || !inventorySystem) return false;
+
+      const target = this.getActiveShelter(p) || this.getNearShelter();
+      if (!target || target.fuel >= target.maxFuel) return false;
+      if (inventorySystem.getCount('wood') <= 0) return false;
+
+      inventorySystem.items.wood -= 1;
+      inventorySystem._syncState();
+      const { EVENTS } = FrozenExpedition.Config;
+      target.fuel = Math.min(target.maxFuel, target.fuel + (target.stokeFuelGain || 45));
+      this._spawnSparkles(target.x, target.y - target.height * 0.6, 'rgba(255, 198, 110,');
+
+      if (this.context && this.context.eventBus) {
+        const counts = inventorySystem.getAllCounts();
+        this.context.eventBus.emit(EVENTS.ITEM_USED, {
+          type: 'wood',
+          remaining: counts.wood,
+          counts
+        });
+        this.context.eventBus.emit(EVENTS.INVENTORY_UPDATED, counts);
+        this.context.eventBus.emit(EVENTS.SHELTER_STOKED, {
+          shelterId: target.id,
+          fuel: target.fuel,
+          maxFuel: target.maxFuel
+        });
+      }
+      return true;
+    }
+
     getTotalCrystals() {
       return this.crystals.length;
     }
@@ -102,10 +221,37 @@
         return false;
       }
 
-      const { EVENTS, SURVIVAL_CONFIG, PLAYER_CONFIG } = FrozenExpedition.Config;
+      const { EVENTS, SURVIVAL_CONFIG, PLAYER_CONFIG, SHELTER_TYPES } = FrozenExpedition.Config;
       this.activeLevelIndex = index;
       this.levelData = this._buildLevelData(index);
       this.activeCheckpointId = null;
+      this.nearShelterId = null;
+      this.shelters = (this.levelData.shelters || []).map((sh, idx) => {
+        const type = sh.type && SHELTER_TYPES[sh.type] ? sh.type : 'timber_cabin';
+        const cfg = SHELTER_TYPES[type];
+        const maxFuel = sh.maxFuel || cfg.maxFuel;
+        const fuel = sh.fuel !== undefined ? sh.fuel : cfg.defaultFuel;
+        const maxHealthHeal = sh.maxHealthHeal !== undefined ? sh.maxHealthHeal : cfg.maxHealthHeal;
+        return {
+          id: sh.id || `l${this.levelData.id}_sh${idx + 1}`,
+          type,
+          label: cfg.label,
+          x: sh.x,
+          y: sh.y,
+          width: cfg.width,
+          height: cfg.height,
+          fuel,
+          maxFuel,
+          fuelBurnPerSec: cfg.fuelBurnPerSec,
+          warmthRate: cfg.warmthRate,
+          healthRate: cfg.healthRate,
+          healthPoolRemaining: maxHealthHeal,
+          maxHealthHeal,
+          stokeFuelGain: cfg.stokeFuelGain,
+          smokeTimer: 0,
+          occupied: false
+        };
+      });
       this.checkpoints = (this.levelData.checkpoints || []).map((cp, idx) => ({
         id: cp.id || `l${this.levelData.id}_cp${idx + 1}`,
         x: cp.x,
@@ -440,6 +586,9 @@
           { id: 'l2_cp1', x: 1975, y: groundY },
           { id: 'l2_cp2', x: 2768, y: groundY }
         ],
+        shelters: [
+          { id: 'l2_sh1', type: 'timber_cabin', x: 2015, y: groundY }
+        ],
         landmarks: [
           { type: 'stone_cairn', x: 590, y: groundY },
           { type: 'ice_cluster', x: 990, y: groundY, scale: 1.1 },
@@ -579,6 +728,10 @@
         checkpoints: [
           { id: 'l3_cp1', x: 1315, y: groundY },
           { id: 'l3_cp2', x: 2495, y: groundY }
+        ],
+        shelters: [
+          { id: 'l3_sh1', type: 'ice_igloo', x: 1360, y: groundY },
+          { id: 'l3_sh2', type: 'ice_igloo', x: 2540, y: groundY }
         ],
         landmarks: [
           { type: 'ice_cluster', x: 705, y: groundY, scale: 1.1 },
@@ -727,6 +880,10 @@
           { id: 'l4_cp1', x: 1245, y: groundY },
           { id: 'l4_cp2', x: 2415, y: groundY },
           { id: 'l4_cp3', x: 3655, y: groundY }
+        ],
+        shelters: [
+          { id: 'l4_sh1', type: 'research_tent', x: 1290, y: groundY },
+          { id: 'l4_sh2', type: 'research_tent', x: 2460, y: groundY }
         ],
         landmarks: [
           { type: 'lantern_post', x: 150, y: groundY },
@@ -879,6 +1036,10 @@
           { id: 'l5_cp1', x: 1365, y: groundY },
           { id: 'l5_cp2', x: 2775, y: groundY }
         ],
+        shelters: [
+          { id: 'l5_sh1', type: 'stone_bunker', x: 1410, y: groundY },
+          { id: 'l5_sh2', type: 'stone_bunker', x: 2820, y: groundY }
+        ],
         landmarks: [
           { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
           { type: 'ice_cluster', x: 1380, y: groundY, scale: 1.15 },
@@ -1025,6 +1186,10 @@
           { id: 'l6_cp1', x: 1445, y: groundY },
           { id: 'l6_cp2', x: 2970, y: groundY }
         ],
+        shelters: [
+          { id: 'l6_sh1', type: 'ice_igloo', x: 1490, y: groundY },
+          { id: 'l6_sh2', type: 'ice_igloo', x: 3020, y: groundY }
+        ],
         landmarks: [
           { type: 'ice_cluster', x: 695, y: groundY, scale: 1.15 },
           { type: 'camp_fire_ring', x: 2990, y: groundY },
@@ -1170,6 +1335,10 @@
         checkpoints: [
           { id: 'l7_cp1', x: 1405, y: groundY },
           { id: 'l7_cp2', x: 2965, y: groundY }
+        ],
+        shelters: [
+          { id: 'l7_sh1', type: 'research_tent', x: 1450, y: groundY },
+          { id: 'l7_sh2', type: 'research_tent', x: 3015, y: groundY }
         ],
         landmarks: [
           { type: 'ice_cluster', x: 655, y: groundY, scale: 1.2 },
@@ -1326,6 +1495,10 @@
           { id: 'l8_cp1', x: 1345, y: groundY },
           { id: 'l8_cp2', x: 2865, y: groundY },
           { id: 'l8_cp3', x: 4465, y: groundY }
+        ],
+        shelters: [
+          { id: 'l8_sh1', type: 'ice_igloo', x: 1390, y: groundY },
+          { id: 'l8_sh2', type: 'ice_igloo', x: 2915, y: groundY }
         ],
         landmarks: [
           { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
@@ -1484,6 +1657,10 @@
           { id: 'l9_cp1', x: 1385, y: groundY },
           { id: 'l9_cp2', x: 2985, y: groundY },
           { id: 'l9_cp3', x: 4645, y: groundY }
+        ],
+        shelters: [
+          { id: 'l9_sh1', type: 'stone_bunker', x: 1435, y: groundY },
+          { id: 'l9_sh2', type: 'stone_bunker', x: 3035, y: groundY }
         ],
         landmarks: [
           { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
@@ -1647,6 +1824,11 @@
           { id: 'l10_cp2', x: 3065, y: groundY },
           { id: 'l10_cp3', x: 4805, y: groundY }
         ],
+        shelters: [
+          { id: 'l10_sh1', type: 'stone_bunker', x: 1455, y: groundY },
+          { id: 'l10_sh2', type: 'stone_bunker', x: 3115, y: groundY },
+          { id: 'l10_sh3', type: 'stone_bunker', x: 4855, y: groundY }
+        ],
         landmarks: [
           { type: 'ice_cluster', x: 640, y: groundY, scale: 1.2 },
           { type: 'camp_fire_ring', x: 3085, y: groundY },
@@ -1757,6 +1939,9 @@
         signpost: { x: 205, y: groundY },
         checkpoints: [
           { id: 'l1_cp1', x: 1735, y: groundY }
+        ],
+        shelters: [
+          { id: 'l1_sh1', type: 'timber_cabin', x: 1690, y: groundY }
         ],
 
         // Non-blocking visual landmarks for Phase 05 environmental storytelling
@@ -1881,6 +2066,9 @@
       // 1d. Checkpoints (activate once with visual/audio feedback)
       this._updateCheckpoints(dt, p);
 
+      // 1e. Shelters (safe zones, fuel ember smoke & enter/exit/stoke interaction)
+      this._updateShelters(dt, p);
+
       // 2. Progress toward endpoint
       const startX = this.levelData.spawn.x;
       const endX = this.levelData.endpoint.x + this.levelData.endpoint.width * 0.4;
@@ -1975,6 +2163,7 @@
       this._renderSpikes(ctx, viewLeft, viewRight);
       this._renderPatrols(ctx, viewLeft, viewRight);
       this._renderFallingIcicles(ctx, viewLeft, viewRight);
+      this._renderShelters(ctx, viewLeft, viewRight);
       this._renderCheckpoints(ctx, viewLeft, viewRight);
       this._renderEndpoint(ctx);
       this._renderCrystals(ctx, viewLeft, viewRight);
@@ -2035,6 +2224,9 @@
     _updateWindZones(player) {
       player.inWindZone = false;
       player.windForceX = 0;
+      player.inColdZone = false;
+      if (player.inShelter) return;
+
       for (const wz of this.windZones) {
         if (this._aabbOverlap(player, wz)) {
           player.inWindZone = true;
@@ -2043,7 +2235,6 @@
         }
       }
 
-      player.inColdZone = false;
       for (const cz of this.coldZones) {
         if (this._aabbOverlap(player, cz)) {
           player.inColdZone = true;
@@ -2070,7 +2261,7 @@
           pt.dir = -1;
         }
 
-        if (this._aabbOverlap(p, pt)) {
+        if (!p.inShelter && this._aabbOverlap(p, pt)) {
           const knockDir = p.x + p.width * 0.5 < pt.x + pt.width * 0.5 ? -1 : 1;
           playerSystem.hitHazard(20, 'Struck by a patrolling glacier shard.', knockDir * 210, -260);
         }
@@ -2086,7 +2277,7 @@
           width: Math.max(8, sp.width - 8),
           height: sp.height - 4
         };
-        if (this._aabbOverlap(p, hitbox)) {
+        if (!p.inShelter && this._aabbOverlap(p, hitbox)) {
           const knockDir = p.x + p.width * 0.5 < sp.x + sp.width * 0.5 ? -1 : 1;
           playerSystem.hitHazard(22, 'Impaled by jagged ice spikes.', knockDir * 170, -285);
         }
@@ -2113,7 +2304,7 @@
         } else if (ic.state === 'falling') {
           ic.vy += 980 * dt;
           ic.y += ic.vy * dt;
-          if (this._aabbOverlap(p, ic)) {
+          if (!p.inShelter && this._aabbOverlap(p, ic)) {
             playerSystem.hitHazard(25, 'Hit by a falling glacial icicle.', 0, -200);
             this._spawnSparkles(ic.x + ic.width * 0.5, ic.y + ic.height * 0.5, 'rgba(195, 244, 255,');
             ic.state = 'cooldown';
@@ -3053,6 +3244,218 @@
           pt.dir = pt.baseDir || 1;
         }
       }
+    }
+
+    _updateShelters(dt, player) {
+      this.nearShelterId = null;
+      if (!player || player.isDead) return;
+
+      const input = this.context ? this.context.inputManager : null;
+      for (const sh of this.shelters) {
+        const doorBox = {
+          x: sh.x - sh.width * 0.55,
+          y: sh.y - sh.height,
+          width: sh.width * 1.1,
+          height: sh.height + 8
+        };
+        if (this._aabbOverlap(player, doorBox)) {
+          this.nearShelterId = sh.id;
+        }
+        if (sh.fuel > 0) {
+          sh.smokeTimer += dt;
+          if (sh.smokeTimer >= (sh.occupied ? 0.34 : 0.72)) {
+            sh.smokeTimer = 0;
+            this.sparkleParticles.push({
+              x: sh.x + (sh.type === 'timber_cabin' ? 24 : 0) + (Math.random() - 0.5) * 6,
+              y: sh.y - sh.height - 4,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -24 - Math.random() * 14,
+              radius: 2.8 + Math.random() * 1.8,
+              life: 0.75,
+              maxLife: 0.75,
+              colorPrefix: sh.occupied ? 'rgba(255, 224, 152,' : 'rgba(220, 240, 255,'
+            });
+          }
+        }
+      }
+
+      if (!input) return;
+      if (input.justPressed('interact')) {
+        this.toggleShelterForPlayer();
+        return;
+      }
+      if (
+        player.inShelter &&
+        (player.shelterLockTimer || 0) <= 0 &&
+        (input.justPressed('jump') || Math.abs(input.getHorizontalAxis()) > 0)
+      ) {
+        this.exitShelter(player);
+        return;
+      }
+      if (input.justPressed('stokeShelter')) {
+        this.stokeActiveOrNearShelter();
+      }
+    }
+
+    _renderShelters(ctx, viewLeft, viewRight) {
+      for (const sh of this.shelters) {
+        if (!this._isVisible(sh.x - sh.width * 0.7, sh.width * 1.4, viewLeft, viewRight, 120)) continue;
+        const lit = sh.fuel > 0;
+        const flicker = 0.78 + 0.22 * Math.sin(this.animTime * 6.4 + sh.x * 0.02);
+
+        // Warm protective aura when lit or occupied
+        if (lit || sh.occupied) {
+          const halo = ctx.createRadialGradient(sh.x, sh.y - sh.height * 0.45, 8, sh.x, sh.y - sh.height * 0.45, sh.width * 0.85);
+          halo.addColorStop(0, sh.occupied ? `rgba(255, 206, 114, ${(0.36 * flicker).toFixed(3)})` : `rgba(255, 198, 108, ${(0.2 * flicker).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(255, 198, 108, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(sh.x, sh.y - sh.height * 0.45, sh.width * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (sh.type === 'ice_igloo') {
+          this._drawIceIgloo(ctx, sh, lit, flicker);
+        } else if (sh.type === 'research_tent') {
+          this._drawResearchTent(ctx, sh, lit, flicker);
+        } else if (sh.type === 'stone_bunker') {
+          this._drawStoneBunker(ctx, sh, lit, flicker);
+        } else {
+          this._drawTimberCabin(ctx, sh, lit, flicker);
+        }
+
+        // Fuel gauge & interaction prompt above shelter when player is nearby or inside
+        if (this.nearShelterId === sh.id || sh.occupied) {
+          const barW = 54;
+          const barX = sh.x - barW * 0.5;
+          const barY = sh.y - sh.height - 22;
+          ctx.fillStyle = 'rgba(8, 22, 38, 0.82)';
+          ctx.fillRect(barX - 2, barY - 2, barW + 4, 9);
+          ctx.fillStyle = lit ? '#ffbe55' : '#64859e';
+          ctx.fillRect(barX, barY, barW * Math.max(0, Math.min(1, sh.fuel / Math.max(1, sh.maxFuel))), 5);
+        }
+      }
+    }
+
+    _drawTimberCabin(ctx, sh, lit, flicker) {
+      const left = sh.x - sh.width * 0.5;
+      const top = sh.y - sh.height;
+      // Chimney
+      ctx.fillStyle = '#4f5d6e';
+      ctx.fillRect(sh.x + 18, top - 10, 14, 28);
+      // Timber walls
+      ctx.fillStyle = '#6c472d';
+      ctx.fillRect(left + 8, top + 24, sh.width - 16, sh.height - 24);
+      ctx.fillStyle = '#533520';
+      ctx.fillRect(left + 8, top + 24, sh.width - 16, 6);
+      // Pitched roof + snow cap
+      ctx.fillStyle = '#3b281c';
+      ctx.beginPath();
+      ctx.moveTo(left, top + 28);
+      ctx.lineTo(sh.x, top);
+      ctx.lineTo(left + sh.width, top + 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#eef8ff';
+      ctx.beginPath();
+      ctx.moveTo(left + 2, top + 25);
+      ctx.lineTo(sh.x, top - 3);
+      ctx.lineTo(left + sh.width - 2, top + 25);
+      ctx.lineTo(sh.x, top + 8);
+      ctx.closePath();
+      ctx.fill();
+      // Doorway & warm window
+      ctx.fillStyle = lit ? `rgba(255, 206, 108, ${(0.85 * flicker).toFixed(2)})` : '#25394a';
+      ctx.fillRect(sh.x - 28, sh.y - 40, 22, 40);
+      ctx.fillRect(sh.x + 8, sh.y - 38, 22, 18);
+      ctx.strokeStyle = '#322014';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sh.x + 8, sh.y - 38, 22, 18);
+    }
+
+    _drawIceIgloo(ctx, sh, lit, flicker) {
+      const r = sh.width * 0.46;
+      const baseY = sh.y;
+      ctx.fillStyle = '#8ad6f5';
+      ctx.beginPath();
+      ctx.arc(sh.x, baseY, r, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#d8f5ff';
+      ctx.beginPath();
+      ctx.arc(sh.x - 6, baseY - 2, r * 0.82, Math.PI, Math.PI * 1.75);
+      ctx.lineTo(sh.x, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Entrance arch glow
+      ctx.fillStyle = lit ? `rgba(255, 212, 128, ${(0.88 * flicker).toFixed(2)})` : '#285270';
+      ctx.beginPath();
+      ctx.arc(sh.x, baseY, 17, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(sh.x, baseY, r, Math.PI, 0);
+      ctx.stroke();
+    }
+
+    _drawResearchTent(ctx, sh, lit, flicker) {
+      const left = sh.x - sh.width * 0.5;
+      const top = sh.y - sh.height;
+      // Storm guy-lines
+      ctx.strokeStyle = 'rgba(216, 240, 255, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(left + 12, top + 24);
+      ctx.lineTo(left - 6, sh.y);
+      ctx.moveTo(left + sh.width - 12, top + 24);
+      ctx.lineTo(left + sh.width + 6, sh.y);
+      ctx.stroke();
+
+      // Orange thermal canvas dome
+      ctx.fillStyle = '#d9622b';
+      ctx.beginPath();
+      ctx.moveTo(left + 6, sh.y);
+      ctx.quadraticCurveTo(sh.x, top - 14, left + sh.width - 6, sh.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f2994a';
+      ctx.beginPath();
+      ctx.moveTo(left + 18, sh.y);
+      ctx.quadraticCurveTo(sh.x, top + 2, sh.x + 14, sh.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Door flap & heater light
+      ctx.fillStyle = lit ? `rgba(255, 224, 134, ${(0.9 * flicker).toFixed(2)})` : '#243a4d';
+      ctx.beginPath();
+      ctx.moveTo(sh.x - 15, sh.y);
+      ctx.lineTo(sh.x, sh.y - 36);
+      ctx.lineTo(sh.x + 15, sh.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    _drawStoneBunker(ctx, sh, lit, flicker) {
+      const left = sh.x - sh.width * 0.5;
+      const top = sh.y - sh.height;
+      ctx.fillStyle = '#314559';
+      ctx.fillRect(left + 6, top + 16, sh.width - 12, sh.height - 16);
+      ctx.fillStyle = '#47617a';
+      ctx.fillRect(left, top + 10, sh.width, 12);
+      // Snow cap
+      ctx.fillStyle = '#e8f6ff';
+      ctx.fillRect(left + 4, top + 6, sh.width - 8, 6);
+      // Blast doorway & thermal vents
+      ctx.fillStyle = lit ? `rgba(116, 248, 206, ${(0.86 * flicker).toFixed(2)})` : '#1d2d3d';
+      ctx.fillRect(sh.x - 16, sh.y - 42, 32, 42);
+      ctx.fillStyle = lit ? '#ffd166' : '#4a647a';
+      ctx.fillRect(left + 16, top + 28, 14, 7);
+      ctx.fillRect(left + sh.width - 30, top + 28, 14, 7);
     }
 
     _updateCheckpoints(dt, player) {
