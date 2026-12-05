@@ -297,6 +297,65 @@ body {
   box-shadow: inset 0 0 90px rgba(78, 240, 206, 0.36);
 }
 
+.hud-root.is-sheltered::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px rgba(255, 202, 112, 0.32);
+  border: 2px solid rgba(255, 214, 138, 0.25);
+}
+
+.shelter-prompt {
+  align-self: center;
+  margin-top: auto;
+  justify-content: space-between;
+  gap: 0.9rem;
+  pointer-events: auto;
+  border-color: rgba(255, 212, 132, 0.55);
+}
+
+.shelter-prompt[hidden] {
+  display: none;
+}
+
+.shelter-prompt__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.shelter-prompt__name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffe3a8;
+}
+
+.shelter-prompt__meta {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(232, 246, 255, 0.88);
+}
+
+.shelter-prompt__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.shelter-btn {
+  min-block-size: 34px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.74rem;
+}
+
+.shelter-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
 .hud-root[hidden] {
   display: none;
 }

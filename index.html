@@ -248,11 +248,29 @@
         <p id="banner-subtitle" class="level-banner__subtitle">Polar Dawn &bull; Gentle Foothills</p>
       </div>
 
+      <!-- Shelter Interaction Bar -->
+      <div id="shelter-prompt" class="hud-card shelter-prompt" role="status" hidden>
+        <div class="shelter-prompt__info">
+          <span id="shelter-name" class="shelter-prompt__name">Arctic Timber Cabin</span>
+          <span id="shelter-fuel-text" class="shelter-prompt__meta">Fuel: 100% &bull; Heal: +30 HP</span>
+        </div>
+        <div class="shelter-prompt__actions">
+          <button type="button" id="shelter-action-btn" class="hud-pill-button shelter-btn">
+            Enter [E]
+          </button>
+          <button type="button" id="shelter-stoke-btn" class="hud-pill-button shelter-btn" disabled>
+            Stoke Wood [F]
+          </button>
+        </div>
+      </div>
+
       <!-- Control Instructions Pill -->
       <div class="controls-bar" aria-label="Player controls">
         <span class="control-item"><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> Move</span>
         <span class="control-sep" aria-hidden="true">&bull;</span>
         <span class="control-item"><kbd>Space</kbd> Jump</span>
+        <span class="control-sep" aria-hidden="true">&bull;</span>
+        <span class="control-item"><kbd>E</kbd> Shelter</span>
         <span class="control-sep" aria-hidden="true">&bull;</span>
         <span class="control-item"><kbd>1</kbd> Food</span>
         <span class="control-sep" aria-hidden="true">&bull;</span>

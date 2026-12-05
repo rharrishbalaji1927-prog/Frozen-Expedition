@@ -18,7 +18,7 @@
      *   onUseItem?: Function
      * }} deps
      */
-    constructor({ eventBus, gameState, onRestart, onRestartExpedition, onRespawnCheckpoint, onReturnToTitle, onUseItem }) {
+    constructor({ eventBus, gameState, onRestart, onRestartExpedition, onRespawnCheckpoint, onReturnToTitle, onUseItem, onToggleShelter, onStokeShelter }) {
       this.eventBus = eventBus;
       this.gameState = gameState;
       this.onRestart = onRestart;
@@ -26,6 +26,8 @@
       this.onRespawnCheckpoint = onRespawnCheckpoint;
       this.onReturnToTitle = onReturnToTitle;
       this.onUseItem = onUseItem;
+      this.onToggleShelter = onToggleShelter;
+      this.onStokeShelter = onStokeShelter;
 
       this.hudRootEl = document.getElementById('hud-root');
       this.levelNameLabelEl = document.getElementById('level-name-label');
@@ -47,6 +49,7 @@
       this._checkpointTimer = null;
       this._wasWarmthCritical = false;
       this._lastWarmthAlertMs = 0;
+      this._lastShelter = null;
 
       // Survival meters
       this.healthValueEl = document.getElementById('health-value');
@@ -67,6 +70,11 @@
       this.useFoodBtnEl = document.getElementById('use-food-btn');
       this.useMedkitBtnEl = document.getElementById('use-medkit-btn');
       this.useWoodBtnEl = document.getElementById('use-wood-btn');
+      this.shelterPromptEl = document.getElementById('shelter-prompt');
+      this.shelterNameEl = document.getElementById('shelter-name');
+      this.shelterFuelTextEl = document.getElementById('shelter-fuel-text');
+      this.shelterActionBtnEl = document.getElementById('shelter-action-btn');
+      this.shelterStokeBtnEl = document.getElementById('shelter-stoke-btn');
 
       // Pause menu
       this.pauseMenuEl = document.getElementById('pause-menu');
@@ -113,6 +121,12 @@
       this._onUseFoodClick = () => this._triggerUseItem('food', this.useFoodBtnEl);
       this._onUseMedkitClick = () => this._triggerUseItem('medkit', this.useMedkitBtnEl);
       this._onUseWoodClick = () => this._triggerUseItem('wood', this.useWoodBtnEl);
+      this._onShelterActionClick = () => {
+        if (typeof this.onToggleShelter === 'function') this.onToggleShelter();
+      };
+      this._onShelterStokeClick = () => {
+        if (typeof this.onStokeShelter === 'function') this.onStokeShelter();
+      };
     }
 
     init() {
@@ -130,7 +144,9 @@
         [this.gameOverTitleBtnEl, this._onTitleClick],
         [this.useFoodBtnEl, this._onUseFoodClick],
         [this.useMedkitBtnEl, this._onUseMedkitClick],
-        [this.useWoodBtnEl, this._onUseWoodClick]
+        [this.useWoodBtnEl, this._onUseWoodClick],
+        [this.shelterActionBtnEl, this._onShelterActionClick],
+        [this.shelterStokeBtnEl, this._onShelterStokeClick]
       ];
 
       for (const [el, handler] of clickBindings) {
@@ -209,6 +225,18 @@
 
       this.eventBus.on(EVENTS.PLAYER_RESPAWNED, () => {
         this._announce('Respawned at latest checkpoint.');
+      });
+
+      this.eventBus.on(EVENTS.SHELTER_ENTERED, (info) => {
+        this._announce(`Entered ${info && info.label ? info.label : 'shelter'}. Safe zone active.`);
+      });
+
+      this.eventBus.on(EVENTS.SHELTER_EXITED, () => {
+        this._announce('Exited shelter.');
+      });
+
+      this.eventBus.on(EVENTS.SHELTER_STOKED, () => {
+        this._announce('Stoked shelter hearth with wood.');
       });
 
       this.updateCrystals(0, this.gameState.totalCrystals);
@@ -428,6 +456,33 @@
       if (this.hudRootEl) {
         this.hudRootEl.classList.toggle('is-critical', Boolean(stats.isCritical));
         this.hudRootEl.classList.toggle('is-warmth-critical', isWarmthCritical);
+        this.hudRootEl.classList.toggle('is-sheltered', Boolean(stats.inShelter));
+      }
+
+      if (this.shelterPromptEl) {
+        const sh = stats.shelter;
+        this._lastShelter = sh || null;
+        const showShelter = Boolean(sh && !stats.isDead);
+        this.shelterPromptEl.hidden = !showShelter;
+        if (showShelter) {
+          if (this.shelterNameEl) {
+            this.shelterNameEl.textContent = stats.inShelter
+              ? `${sh.label} • Resting (Safe)`
+              : sh.label;
+          }
+          if (this.shelterFuelTextEl) {
+            const fuelPct = Math.round((sh.fuel / Math.max(1, sh.maxFuel)) * 100);
+            const healLeft = Math.ceil(sh.healthPoolRemaining || 0);
+            this.shelterFuelTextEl.textContent = `Fuel: ${fuelPct}% • Heal Pool: +${healLeft} HP`;
+          }
+          if (this.shelterActionBtnEl) {
+            this.shelterActionBtnEl.textContent = stats.inShelter ? 'Exit [E]' : 'Enter [E]';
+          }
+          if (this.shelterStokeBtnEl) {
+            const woodCount = (this.gameState && this.gameState.inventory && this.gameState.inventory.wood) || 0;
+            this.shelterStokeBtnEl.disabled = woodCount <= 0 || sh.fuel >= sh.maxFuel;
+          }
+        }
       }
 
       const isPlaying = Boolean(this.gameState && this.gameState.isPlaying());
@@ -465,6 +520,10 @@
       this._setSlotCount(this.foodCountEl, this.useFoodBtnEl, counts.food || 0);
       this._setSlotCount(this.medkitCountEl, this.useMedkitBtnEl, counts.medkit || 0);
       this._setSlotCount(this.woodCountEl, this.useWoodBtnEl, counts.wood || 0);
+      if (this.shelterStokeBtnEl && this._lastShelter) {
+        this.shelterStokeBtnEl.disabled =
+          (counts.wood || 0) <= 0 || this._lastShelter.fuel >= this._lastShelter.maxFuel;
+      }
     }
 
     _setSlotCount(countEl, buttonEl, count) {
@@ -682,7 +741,9 @@
         [this.gameOverTitleBtnEl, this._onTitleClick],
         [this.useFoodBtnEl, this._onUseFoodClick],
         [this.useMedkitBtnEl, this._onUseMedkitClick],
-        [this.useWoodBtnEl, this._onUseWoodClick]
+        [this.useWoodBtnEl, this._onUseWoodClick],
+        [this.shelterActionBtnEl, this._onShelterActionClick],
+        [this.shelterStokeBtnEl, this._onShelterStokeClick]
       ];
       for (const [el, handler] of clickBindings) {
         if (el) {

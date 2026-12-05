@@ -144,7 +144,9 @@
       onRestartExpedition: restartExpedition,
       onRespawnCheckpoint: respawnAtCheckpoint,
       onReturnToTitle: returnToTitle,
-      onUseItem: (type) => inventorySystem.useItem(type)
+      onUseItem: (type) => inventorySystem.useItem(type),
+      onToggleShelter: () => levelSystem.toggleShelterForPlayer(),
+      onStokeShelter: () => levelSystem.stokeActiveOrNearShelter()
     });
 
     // Reset world when Play is clicked from Start Screen
