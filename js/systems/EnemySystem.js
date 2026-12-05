@@ -47,8 +47,9 @@
         return;
       }
 
-      const { ENEMY_CONFIG } = FrozenExpedition.Config;
-      const levelId = Math.max(1, Math.min(5, levelData.id || 1));
+      const { ENEMY_CONFIG, LEVEL_MANIFEST } = FrozenExpedition.Config;
+      const maxLevel = Array.isArray(LEVEL_MANIFEST) ? LEVEL_MANIFEST.length : 10;
+      const levelId = Math.max(1, Math.min(maxLevel, levelData.id || 1));
       const scale = ENEMY_CONFIG.LEVEL_SCALING[levelId] || ENEMY_CONFIG.LEVEL_SCALING[1];
 
       this.enemies = levelData.enemies.map((spec, idx) => {
