@@ -117,10 +117,20 @@
           ? this.context.systemRegistry.get('PlayerSystem')
           : null;
       const player = playerSystem ? playerSystem.player : null;
-      const inWindZone = Boolean(player && player.inWindZone);
-      const inColdZone = Boolean(player && player.inColdZone);
-      const onIce = Boolean(player && player.onIce);
-      const envMult = this.getEnvironmentalWarmthMultiplier(levelId, player);
+      const inWindZone = Boolean(player && player.inWindZone && !player.inShelter);
+      const inColdZone = Boolean(player && player.inColdZone && !player.inShelter);
+      const onIce = Boolean(player && player.onIce && !player.inShelter);
+      const inShelter = Boolean(player && player.inShelter);
+      const levelSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('LevelSystem')
+          : null;
+      const shelterObj =
+        levelSystem && typeof levelSystem.getActiveShelter === 'function'
+          ? levelSystem.getActiveShelter(player) ||
+            (typeof levelSystem.getNearShelter === 'function' ? levelSystem.getNearShelter() : null)
+          : null;
+      const envMult = inShelter ? 0 : this.getEnvironmentalWarmthMultiplier(levelId, player);
       return {
         health: this.health,
         hunger: this.hunger,
@@ -135,6 +145,17 @@
         inWindZone,
         inColdZone,
         onIce,
+        inShelter,
+        shelter: shelterObj
+          ? {
+              id: shelterObj.id,
+              type: shelterObj.type,
+              label: shelterObj.label,
+              fuel: shelterObj.fuel,
+              maxFuel: shelterObj.maxFuel,
+              healthPoolRemaining: shelterObj.healthPoolRemaining
+            }
+          : null,
         isWarmthCritical: this.warmth <= (SURVIVAL_CONFIG.WARMTH_CRITICAL_THRESHOLD || 20),
         isDead: this.isDead,
         isCritical:
@@ -154,6 +175,47 @@
           ? this.context.systemRegistry.get('PlayerSystem')
           : null;
       const player = playerSystem ? playerSystem.player : null;
+      const levelSystem =
+        this.context && this.context.systemRegistry
+          ? this.context.systemRegistry.get('LevelSystem')
+          : null;
+
+      if (player && player.inShelter) {
+        this.hunger = Math.max(0, this.hunger - SURVIVAL_CONFIG.HUNGER_DECAY_PER_SEC * 0.35 * dt);
+        const activeShelter =
+          levelSystem && typeof levelSystem.getActiveShelter === 'function'
+            ? levelSystem.getActiveShelter(player)
+            : null;
+        if (activeShelter && activeShelter.fuel > 0) {
+          activeShelter.fuel = Math.max(0, activeShelter.fuel - activeShelter.fuelBurnPerSec * dt);
+          this.warmth = Math.min(
+            SURVIVAL_CONFIG.MAX_WARMTH,
+            this.warmth + activeShelter.warmthRate * dt
+          );
+          if (this.health < this.maxHealth && activeShelter.healthPoolRemaining > 0) {
+            const healDelta = Math.min(
+              activeShelter.healthRate * dt,
+              activeShelter.healthPoolRemaining,
+              this.maxHealth - this.health
+            );
+            this.health += healDelta;
+            activeShelter.healthPoolRemaining = Math.max(
+              0,
+              activeShelter.healthPoolRemaining - healDelta
+            );
+          }
+        }
+        if (gameState.levelTimeRemaining <= 0) {
+          this.applyDamage(
+            SURVIVAL_CONFIG.MAX_HEALTH * 2,
+            'Expedition time expired before reaching the outpost beacon.'
+          );
+          return;
+        }
+        this._syncAndEmit();
+        return;
+      }
+
       const baseWarmthRate = this.getWarmthDecayRate(levelId);
       const envMult = this.getEnvironmentalWarmthMultiplier(levelId, player);
 
