@@ -20,7 +20,7 @@
      */
     on(eventName, handler) {
       if (typeof handler !== 'function') {
-        return function noop() {};
+        return function noop() { };
       }
       if (!this.listeners.has(eventName)) {
         this.listeners.set(eventName, new Set());
@@ -36,10 +36,15 @@
      * @returns {Function} Unsubscribe callback
      */
     once(eventName, handler) {
+      if (typeof handler !== 'function') {
+        return function noop() { };
+      }
+
       const unsubscribe = this.on(eventName, (payload) => {
         unsubscribe();
         handler(payload);
       });
+
       return unsubscribe;
     }
 
