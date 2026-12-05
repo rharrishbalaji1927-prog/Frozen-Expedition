@@ -21,7 +21,9 @@
     Digit2: 'useMedkit',
     Numpad2: 'useMedkit',
     Digit3: 'useWood',
-    Numpad3: 'useWood'
+    Numpad3: 'useWood',
+    KeyE: 'interact',
+    KeyF: 'stokeShelter'
   });
 
   const KEY_TO_ACTION = Object.freeze({
@@ -39,7 +41,11 @@
     Escape: 'pause',
     1: 'useFood',
     2: 'useMedkit',
-    3: 'useWood'
+    3: 'useWood',
+    e: 'interact',
+    E: 'interact',
+    f: 'stokeShelter',
+    F: 'stokeShelter'
   });
 
   class InputManager {
@@ -69,6 +75,8 @@
         this.held.delete('useFood');
         this.held.delete('useMedkit');
         this.held.delete('useWood');
+        this.held.delete('interact');
+        this.held.delete('stokeShelter');
       }
     }
 

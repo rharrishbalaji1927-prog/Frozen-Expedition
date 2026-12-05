@@ -166,6 +166,9 @@
     PLAYER_DIED: 'player:died',
     PLAYER_RESPAWNED: 'player:respawned',
     CHECKPOINT_ACTIVATED: 'level:checkpointActivated',
+    SHELTER_ENTERED: 'shelter:entered',
+    SHELTER_EXITED: 'shelter:exited',
+    SHELTER_STOKED: 'shelter:stoked',
     COLLISION_DETECTED: 'collision:detected',
     CRYSTAL_COLLECTED: 'crystal:collected',
     ITEM_COLLECTED: 'inventory:itemCollected',
@@ -516,6 +519,57 @@
     MAX_ACTIVE_PROJECTILES: 24
   });
 
+  const SHELTER_TYPES = Object.freeze({
+    timber_cabin: Object.freeze({
+      label: 'Arctic Timber Cabin',
+      width: 112,
+      height: 82,
+      maxFuel: 100,
+      defaultFuel: 100,
+      fuelBurnPerSec: 4.5,
+      warmthRate: 24,
+      healthRate: 6,
+      maxHealthHeal: 30,
+      stokeFuelGain: 45
+    }),
+    ice_igloo: Object.freeze({
+      label: 'Glacial Ice Igloo',
+      width: 106,
+      height: 74,
+      maxFuel: 100,
+      defaultFuel: 80,
+      fuelBurnPerSec: 5.2,
+      warmthRate: 21,
+      healthRate: 5,
+      maxHealthHeal: 25,
+      stokeFuelGain: 45
+    }),
+    research_tent: Object.freeze({
+      label: 'Expedition Thermal Tent',
+      width: 108,
+      height: 76,
+      maxFuel: 100,
+      defaultFuel: 70,
+      fuelBurnPerSec: 5.8,
+      warmthRate: 22,
+      healthRate: 5,
+      maxHealthHeal: 25,
+      stokeFuelGain: 45
+    }),
+    stone_bunker: Object.freeze({
+      label: 'Citadel Storm Bunker',
+      width: 118,
+      height: 84,
+      maxFuel: 100,
+      defaultFuel: 55,
+      fuelBurnPerSec: 6.5,
+      warmthRate: 20,
+      healthRate: 4,
+      maxHealthHeal: 20,
+      stokeFuelGain: 45
+    })
+  });
+
   FrozenExpedition.Config = Object.freeze({
     GAME_CONFIG,
     GAME_STATES,
@@ -528,6 +582,7 @@
     LEVEL_MANIFEST,
     LEVEL_THEMES,
     ARCTIC_PALETTE,
-    ENEMY_CONFIG
+    ENEMY_CONFIG,
+    SHELTER_TYPES
   });
 })(window);
