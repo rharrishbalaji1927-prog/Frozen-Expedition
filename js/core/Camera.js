@@ -40,8 +40,13 @@
     updateViewport(viewport) {
       const { GAME_CONFIG } = FrozenExpedition.Config;
       const vh = GAME_CONFIG.VIRTUAL_HEIGHT;
-      const safeHeight = Math.max(1, viewport.height);
-      const safeWidth = Math.max(1, viewport.width);
+      const safeHeight = Number.isFinite(viewport.height)
+        ? Math.max(1, viewport.height)
+        : 1;
+
+      const safeWidth = Number.isFinite(viewport.width)
+        ? Math.max(1, viewport.width)
+        : 1;
 
       this.scale = safeHeight / vh;
       this.viewHeight = vh;
