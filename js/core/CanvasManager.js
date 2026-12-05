@@ -30,10 +30,14 @@
       this.height = 0;
       this.dpr = 1;
       this.resizeObserver = null;
+      this.initialized = false;
       this._boundResize = () => this.resize();
     }
 
     init() {
+      if (this.initialized) return;
+
+      this.initialized = true;
       this.resize();
 
       if (typeof global.ResizeObserver === 'function') {
@@ -97,6 +101,7 @@
         this.resizeObserver = null;
       }
       global.removeEventListener('resize', this._boundResize);
+      this.initialized = false;
     }
   }
 
