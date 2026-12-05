@@ -479,12 +479,16 @@
 
     _populateCompleteSummary(summary) {
       this.hideLevelBanner();
+      const manifestLen = FrozenExpedition.Config.LEVEL_MANIFEST
+        ? FrozenExpedition.Config.LEVEL_MANIFEST.length
+        : 10;
+      const totalLevels = (summary && summary.totalLevels) || manifestLen;
       if (this.completeTitleEl) {
         this.completeTitleEl.textContent = 'Expedition Complete!';
       }
       if (this.completeSummaryEl && summary) {
         this.completeSummaryEl.textContent =
-          `You conquered ${summary.levelName} and completed all ${summary.totalLevels || 5} sectors of Frozen Expedition!`;
+          `You conquered ${summary.levelName} and completed all ${totalLevels} sectors of Frozen Expedition!`;
       }
       if (this.completeCrystalsEl && summary) {
         const collected = summary.expeditionCrystals !== undefined
@@ -502,9 +506,9 @@
         this.completeTimeEl.textContent = `${totalTime.toFixed(1)}s`;
       }
       if (this.completeSectorsEl && summary) {
-        this.completeSectorsEl.textContent = `${summary.levelsCleared || 5} / ${summary.totalLevels || 5}`;
+        this.completeSectorsEl.textContent = `${summary.levelsCleared || totalLevels} / ${totalLevels}`;
       }
-      this._announce('Expedition complete! All five Arctic levels cleared.');
+      this._announce(`Expedition complete! All ${totalLevels} Arctic levels cleared.`);
       if (this.completeRestartBtnEl) {
         this.completeRestartBtnEl.focus();
       }

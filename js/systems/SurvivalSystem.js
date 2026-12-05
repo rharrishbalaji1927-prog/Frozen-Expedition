@@ -37,6 +37,8 @@
     }
 
     _getCurrentLevelId() {
+      const { LEVEL_MANIFEST } = FrozenExpedition.Config;
+      const maxLevel = Array.isArray(LEVEL_MANIFEST) ? LEVEL_MANIFEST.length : 10;
       const levelSystem =
         this.context && this.context.systemRegistry
           ? this.context.systemRegistry.get('LevelSystem')
@@ -44,12 +46,12 @@
       if (levelSystem && typeof levelSystem.getCurrentLevelInfo === 'function') {
         const info = levelSystem.getCurrentLevelInfo();
         if (info && typeof info.id === 'number') {
-          return Math.max(1, Math.min(5, info.id));
+          return Math.max(1, Math.min(maxLevel, info.id));
         }
       }
       const gameState = this.context ? this.context.gameState : null;
       if (gameState && typeof gameState.currentLevelId === 'number') {
-        return Math.max(1, Math.min(5, gameState.currentLevelId));
+        return Math.max(1, Math.min(maxLevel, gameState.currentLevelId));
       }
       return 1;
     }
@@ -60,9 +62,10 @@
      * @returns {number}
      */
     getWarmthDecayRate(levelId = this._getCurrentLevelId()) {
-      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
+      const { SURVIVAL_CONFIG, LEVEL_MANIFEST } = FrozenExpedition.Config;
+      const maxLevel = Array.isArray(LEVEL_MANIFEST) ? LEVEL_MANIFEST.length : 10;
       const byLevel = SURVIVAL_CONFIG.WARMTH_DECAY_BY_LEVEL;
-      const normalized = Math.max(1, Math.min(5, Number(levelId) || 1));
+      const normalized = Math.max(1, Math.min(maxLevel, Number(levelId) || 1));
       if (byLevel && typeof byLevel[normalized] === 'number') {
         return byLevel[normalized];
       }
@@ -77,8 +80,9 @@
      * @returns {number}
      */
     getEnvironmentalWarmthMultiplier(levelId = this._getCurrentLevelId(), player = null) {
-      const { SURVIVAL_CONFIG } = FrozenExpedition.Config;
-      const normalized = Math.max(1, Math.min(5, Number(levelId) || 1));
+      const { SURVIVAL_CONFIG, LEVEL_MANIFEST } = FrozenExpedition.Config;
+      const maxLevel = Array.isArray(LEVEL_MANIFEST) ? LEVEL_MANIFEST.length : 10;
+      const normalized = Math.max(1, Math.min(maxLevel, Number(levelId) || 1));
       const p =
         player ||
         (this.context && this.context.systemRegistry && this.context.systemRegistry.get('PlayerSystem')
