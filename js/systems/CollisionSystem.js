@@ -46,8 +46,9 @@
       const snapTol = (PLAYER_CONFIG && PLAYER_CONFIG.PLATFORM_SNAP_TOLERANCE) || 8;
       const wasGrounded = entity.isGrounded;
       const startBottom = entity.y + entity.height;
-      const totalDx = entity.vx * dt;
-      const totalDy = entity.vy * dt;
+      const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+      const totalDx = entity.vx * safeDt;
+      const totalDy = entity.vy * safeDt;
 
       const maxTravel = Math.max(Math.abs(totalDx), Math.abs(totalDy));
       const subSteps = Math.max(1, Math.ceil(maxTravel / 6));
@@ -185,9 +186,9 @@
       );
     }
 
-    update(_dt, _gameState) {}
+    update(_dt, _gameState) { }
 
-    render(_ctx, _viewport) {}
+    render(_ctx, _viewport) { }
 
     reset() {
       // Geometry is refreshed by LevelSystem on reset.
