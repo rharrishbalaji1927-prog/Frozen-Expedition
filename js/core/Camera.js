@@ -1,3 +1,4 @@
+
 /**
  * Smooth horizontal side-scrolling Camera with virtual-height viewport scaling
  * and strict level boundary clamping.
@@ -40,6 +41,7 @@
     updateViewport(viewport) {
       const { GAME_CONFIG } = FrozenExpedition.Config;
       const vh = GAME_CONFIG.VIRTUAL_HEIGHT;
+
       const safeHeight = Number.isFinite(viewport.height)
         ? Math.max(1, viewport.height)
         : 1;
@@ -62,6 +64,8 @@
      */
     follow(target, dt, levelWidth, immediate) {
       const { CAMERA_CONFIG } = FrozenExpedition.Config;
+      const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+
       const maxScrollX = Math.max(0, levelWidth - this.viewWidth);
       const desiredX =
         target.x +
@@ -70,11 +74,12 @@
       const clampedTargetX = Math.max(0, Math.min(maxScrollX, desiredX));
 
       if (this.shakeTime > 0 && !immediate) {
-        this.shakeTime = Math.max(0, this.shakeTime - dt);
+        this.shakeTime = Math.max(0, this.shakeTime - safeDt);
         const ratio = this.shakeTime / Math.max(0.01, this.shakeDuration);
         const amp = this.shakeIntensity * ratio;
         this.shakeX = Math.sin(this.shakeTime * 72) * amp;
         this.shakeY = Math.cos(this.shakeTime * 58) * amp * 0.65;
+
         if (this.shakeTime === 0) {
           this.shakeIntensity = 0;
           this.shakeDuration = 0;
@@ -89,7 +94,7 @@
         return;
       }
 
-      const factor = 1 - Math.exp(-CAMERA_CONFIG.FOLLOW_SMOOTHNESS * dt);
+      const factor = 1 - Math.exp(-CAMERA_CONFIG.FOLLOW_SMOOTHNESS * safeDt);
       this.x += (clampedTargetX - this.x) * factor;
       this.x = Math.max(0, Math.min(maxScrollX, this.x));
     }
