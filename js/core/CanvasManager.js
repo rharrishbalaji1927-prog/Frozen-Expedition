@@ -51,12 +51,22 @@
     resize() {
       const { GAME_CONFIG, EVENTS } = FrozenExpedition.Config;
       const rect = this.container.getBoundingClientRect();
-      const nextWidth = Math.max(1, Math.floor(rect.width || global.innerWidth));
-      const nextHeight = Math.max(1, Math.floor(rect.height || global.innerHeight));
-      const nextDpr = Math.min(
-        global.devicePixelRatio || 1,
-        GAME_CONFIG.MAX_DEVICE_PIXEL_RATIO
-      );
+
+      const rawWidth = Number.isFinite(rect.width) ? rect.width : global.innerWidth;
+      const rawHeight = Number.isFinite(rect.height) ? rect.height : global.innerHeight;
+
+      const nextWidth = Math.max(1, Math.floor(rawWidth));
+      const nextHeight = Math.max(1, Math.floor(rawHeight));
+
+      const rawDpr = Number.isFinite(global.devicePixelRatio)
+        ? global.devicePixelRatio
+        : 1;
+
+      const maxDpr = Number.isFinite(GAME_CONFIG.MAX_DEVICE_PIXEL_RATIO)
+        ? Math.max(1, GAME_CONFIG.MAX_DEVICE_PIXEL_RATIO)
+        : 1;
+
+      const nextDpr = Math.max(1, Math.min(rawDpr, maxDpr));
 
       if (
         nextWidth === this.width &&
