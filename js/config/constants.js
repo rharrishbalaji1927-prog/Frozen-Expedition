@@ -86,7 +86,12 @@
       2: 1.95,
       3: 2.45,
       4: 2.95,
-      5: 3.45
+      5: 3.45,
+      6: 3.7,
+      7: 3.95,
+      8: 4.2,
+      9: 4.45,
+      10: 4.7
     }),
     WIND_WARMTH_MULTIPLIER: 1.4,
     WIND_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
@@ -94,23 +99,38 @@
       2: 1.22,
       3: 1.3,
       4: 1.4,
-      5: 1.5
+      5: 1.5,
+      6: 1.54,
+      7: 1.58,
+      8: 1.62,
+      9: 1.66,
+      10: 1.7
     }),
     COLD_ZONE_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
       1: 1.1,
       2: 1.16,
       3: 1.22,
       4: 1.28,
-      5: 1.34
+      5: 1.34,
+      6: 1.38,
+      7: 1.42,
+      8: 1.46,
+      9: 1.5,
+      10: 1.54
     }),
     ICE_WARMTH_MULTIPLIER_BY_LEVEL: Object.freeze({
       1: 1.0,
       2: 1.08,
       3: 1.12,
       4: 1.16,
-      5: 1.2
+      5: 1.2,
+      6: 1.22,
+      7: 1.24,
+      8: 1.26,
+      9: 1.28,
+      10: 1.3
     }),
-    MAX_ENV_WARMTH_MULTIPLIER: 1.75,
+    MAX_ENV_WARMTH_MULTIPLIER: 1.8,
     STARVATION_DAMAGE_PER_SEC: 4.5,
     HYPOTHERMIA_DAMAGE_PER_SEC: 5.5,
     CHASM_FALL_DAMAGE: 15,
@@ -203,6 +223,46 @@
       timeLimit: 60,
       subtitle: 'Aurora Peak • Final Ascent',
       defaultObjective: 'Activate both Summit Switches to unseal the final beacon'
+    },
+    {
+      id: 6,
+      key: 'permafrost_cavern',
+      name: 'Permafrost Cavern',
+      timeLimit: 85,
+      subtitle: 'Subglacial Vault • Twin Seals & Icicle Roofs',
+      defaultObjective: 'Unseal both Cavern Switches past the falling icicles'
+    },
+    {
+      id: 7,
+      key: 'cryo_spire',
+      name: 'Cryo Spire',
+      timeLimit: 85,
+      subtitle: 'Emerald Pinnacle • Vertical Lifts & Sniper Towers',
+      defaultObjective: 'Ascend the Cryo Spire lifts to unlock both tower gates'
+    },
+    {
+      id: 8,
+      key: 'shattered_glacier',
+      name: 'Shattered Glacier',
+      timeLimit: 80,
+      subtitle: 'Cobalt Gale • Fractured Floes & Triple Lock',
+      defaultObjective: 'Trigger all three Glacier Locks across the wind-swept floes'
+    },
+    {
+      id: 9,
+      key: 'abyssal_rift',
+      name: 'Abyssal Frost Rift',
+      timeLimit: 75,
+      subtitle: 'Crimson Polar Night • Crossfire & Twin Gates',
+      defaultObjective: 'Breach both Rift Gates through sub-zero headwinds'
+    },
+    {
+      id: 10,
+      key: 'celestial_pole',
+      name: 'Celestial Pole',
+      timeLimit: 75,
+      subtitle: 'Grand Aurora Crown • Expedition Finale',
+      defaultObjective: 'Activate all three Citadel Switches to light the Celestial Beacon'
     }
   ]);
 
@@ -271,6 +331,71 @@
       snowScale: 1.4,
       windScale: 1.95,
       mistAlpha: 0.26
+    },
+    6: {
+      skyTop: '#070a1c',
+      skyMid: '#171f42',
+      skyHorizon: '#2d5575',
+      horizonGlow: '#7ad3eb',
+      auroraPrimary: 'rgba(72, 224, 255, 0.22)',
+      auroraSecondary: 'rgba(130, 146, 255, 0.18)',
+      sunCore: '#dbf6ff',
+      sunHalo: 'rgba(122, 214, 255, 0.24)',
+      snowScale: 1.35,
+      windScale: 1.75,
+      mistAlpha: 0.36
+    },
+    7: {
+      skyTop: '#04121c',
+      skyMid: '#0e3242',
+      skyHorizon: '#376c6e',
+      horizonGlow: '#9ef2d2',
+      auroraPrimary: 'rgba(90, 255, 198, 0.28)',
+      auroraSecondary: 'rgba(164, 128, 255, 0.18)',
+      sunCore: '#e6fff6',
+      sunHalo: 'rgba(148, 248, 212, 0.28)',
+      snowScale: 1.45,
+      windScale: 2.05,
+      mistAlpha: 0.32
+    },
+    8: {
+      skyTop: '#050b1f',
+      skyMid: '#11224f',
+      skyHorizon: '#355c9c',
+      horizonGlow: '#9ecbff',
+      auroraPrimary: 'rgba(104, 194, 255, 0.26)',
+      auroraSecondary: 'rgba(210, 240, 255, 0.16)',
+      sunCore: '#eef7ff',
+      sunHalo: 'rgba(164, 212, 255, 0.26)',
+      snowScale: 1.65,
+      windScale: 2.4,
+      mistAlpha: 0.4
+    },
+    9: {
+      skyTop: '#12081c',
+      skyMid: '#2d1538',
+      skyHorizon: '#6d3556',
+      horizonGlow: '#f29ea8',
+      auroraPrimary: 'rgba(255, 118, 168, 0.24)',
+      auroraSecondary: 'rgba(128, 198, 255, 0.16)',
+      sunCore: '#ffe6ec',
+      sunHalo: 'rgba(255, 160, 184, 0.28)',
+      snowScale: 1.75,
+      windScale: 2.55,
+      mistAlpha: 0.38
+    },
+    10: {
+      skyTop: '#03081a',
+      skyMid: '#10244a',
+      skyHorizon: '#4c6592',
+      horizonGlow: '#ffe0a3',
+      auroraPrimary: 'rgba(116, 255, 214, 0.32)',
+      auroraSecondary: 'rgba(255, 214, 122, 0.24)',
+      sunCore: '#fff9e6',
+      sunHalo: 'rgba(255, 224, 146, 0.38)',
+      snowScale: 1.6,
+      windScale: 2.35,
+      mistAlpha: 0.28
     }
   });
 
@@ -381,7 +506,12 @@
       2: Object.freeze({ speedMult: 0.96, aggressionMult: 0.96, cooldownMult: 1.05, damageMult: 0.95 }),
       3: Object.freeze({ speedMult: 1.08, aggressionMult: 1.1, cooldownMult: 0.92, damageMult: 1.05 }),
       4: Object.freeze({ speedMult: 1.2, aggressionMult: 1.22, cooldownMult: 0.8, damageMult: 1.15 }),
-      5: Object.freeze({ speedMult: 1.32, aggressionMult: 1.34, cooldownMult: 0.7, damageMult: 1.25 })
+      5: Object.freeze({ speedMult: 1.32, aggressionMult: 1.34, cooldownMult: 0.7, damageMult: 1.25 }),
+      6: Object.freeze({ speedMult: 1.38, aggressionMult: 1.38, cooldownMult: 0.67, damageMult: 1.28 }),
+      7: Object.freeze({ speedMult: 1.43, aggressionMult: 1.43, cooldownMult: 0.64, damageMult: 1.32 }),
+      8: Object.freeze({ speedMult: 1.48, aggressionMult: 1.48, cooldownMult: 0.61, damageMult: 1.36 }),
+      9: Object.freeze({ speedMult: 1.53, aggressionMult: 1.53, cooldownMult: 0.58, damageMult: 1.4 }),
+      10: Object.freeze({ speedMult: 1.58, aggressionMult: 1.58, cooldownMult: 0.55, damageMult: 1.45 })
     }),
     MAX_ACTIVE_PROJECTILES: 24
   });
