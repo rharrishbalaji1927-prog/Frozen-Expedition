@@ -54,12 +54,16 @@
       const dt = Math.min(Math.max(rawDt, 0), GAME_CONFIG.MAX_DELTA_SECONDS);
       this.elapsedSeconds += dt;
 
-      this._fpsFrames += 1;
-      this._fpsAccumulator += rawDt;
-      if (this._fpsAccumulator >= 0.5) {
-        this.fps = Math.round(this._fpsFrames / this._fpsAccumulator);
-        this._fpsFrames = 0;
-        this._fpsAccumulator = 0;
+      // Ignore unusually long frame intervals when measuring FPS.
+      if (rawDt > 0 && rawDt <= GAME_CONFIG.MAX_DELTA_SECONDS) {
+        this._fpsFrames += 1;
+        this._fpsAccumulator += rawDt;
+
+        if (this._fpsAccumulator >= 0.5) {
+          this.fps = Math.round(this._fpsFrames / this._fpsAccumulator);
+          this._fpsFrames = 0;
+          this._fpsAccumulator = 0;
+        }
       }
 
       if (typeof this.onUpdate === 'function') {
